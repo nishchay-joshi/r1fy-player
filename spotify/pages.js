@@ -67,6 +67,7 @@
   };
   const tabActive = id => {
     const b = spBtn(id);
+    if (id === 'lyrics-button' && onLyricsPage()) return true;
     return !!b && (b.getAttribute('data-active') === 'true' || b.getAttribute('aria-pressed') === 'true');
   };
 

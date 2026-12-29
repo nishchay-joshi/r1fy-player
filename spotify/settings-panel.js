@@ -33,6 +33,12 @@
       options: [['2 s', 2], ['4 s', 4], ['8 s', 8]], min: 2, max: 8, def: 4, dep: 'autoHide' },
     { group: 'Bar & menus', sub: 'Behavior', key: 'autoHideSong', type: 'toggle', label: 'Show on a new song', min: 0, max: 1, def: 1,
       dep: 'autoHide' },
+    // lyrics.js
+    { group: 'Lyrics', sub: 'Lyrics page', key: 'lyBig', type: 'toggle', label: 'Large lyrics', min: 0, max: 1, def: 1 },
+    { group: 'Lyrics', sub: 'Lyrics page', key: 'lySize', type: 'choice', label: 'Text size',
+      options: [['Small', 0], ['Medium', 1], ['Large', 2]], min: 0, max: 2, def: 1, dep: 'lyBig' },
+    { group: 'Lyrics', sub: 'Lyrics page', key: 'lyBlur', type: 'toggle', label: 'Blur the other lines', min: 0, max: 1, def: 1, dep: 'lyBig' },
+    { group: 'Lyrics', sub: 'Lyrics page', key: 'lyArt', type: 'toggle', label: 'Cover beside the lyrics', min: 0, max: 1, def: 1, dep: 'lyBig' },
     // every r1fy animation (helpers.js: motionK, dur(), motionCss()); applySettings() applies them. Shown on the Look
     // page (themes.js), so no group here
     { key: 'anim', type: 'toggle', label: 'Animations', min: 0, max: 1, def: 1 },
@@ -109,7 +115,7 @@
   ];
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
-  const LATE_GROUPS = ['Zen', 'Misc'];
+  const LATE_GROUPS = ['Lyrics', 'Zen', 'Misc'];
   const OWN_GROUPS = ['Sound'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   /* refraction ("liquid glass"): an SVG displacement filter in the bar's backdrop-filter. The map is drawn for the bar's
      exact size and rounded shape: near the edge every pixel samples the background a little further inside, so it
@@ -650,7 +656,7 @@
     .am-set { width: min(400px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
       padding: 18px; border-radius: 22px; color: #fff; scrollbar-width: none;
       font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif);
-      background: rgb(30 30 32 / .94);
+      background: rgb(30 30 32 / .78);
       backdrop-filter: blur(40px) saturate(190%); -webkit-backdrop-filter: blur(40px) saturate(190%);
       border: 1px solid rgb(255 255 255 / .12);
       box-shadow: 0 24px 70px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .07);

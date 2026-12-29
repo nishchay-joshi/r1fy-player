@@ -83,6 +83,7 @@ const SPOTIFY_SECTIONS = [
   'vinyl',           // player page art as a spinning record
   'art-circle',      // player page open: bar bounce + blurred art growing in a circle behind the page
   'hqart',           // high-quality art (off by default)
+  'lyrics',          // Spotify's lyrics page, in large lines over the album's colors
   'tour',            // the feature tour (before keys and changelog: see tour.js)
   'changelog',       // "What's new" popup after an update
   'backup',          // export / import every setting as one file
@@ -94,7 +95,7 @@ const SPOTIFY_SECTIONS = [
   'sync-loop',       // the interval that keeps everything in sync + teardown
 ];
 // r1fy's own version, for its "What's new" and tour (spotify/changelog.js)
-const SPOTIFY_VERSION = '0.1.2';
+const SPOTIFY_VERSION = '0.2.0';
 
 // the version (from the manifest) goes into the script as VERSION, for the "What's new" popup (src/changelog.js)
 // version_name (optional): what people see, e.g. 2.0-pre for a pre-release; the version stays numbers only

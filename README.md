@@ -50,6 +50,7 @@ The same extension also puts the bar on the [Spotify web player](https://open.sp
 > **r1fy is an early version.** The look has been checked on the real page, but the parts that need a signed-in account (like, the 3-dot menu, lyrics, queue) mostly on a mock-up.
 
 - The whole page takes its colors from the cover of the song (or your own background), with the library and the page as glass.
+- The lyrics page has large lines over the album's colors, with the line being sung lit up and the cover beside it.
 - It has the bar in every position, a player page with vinyl and the art circle, the 3-dot menu with speed, share links, themes, fonts, backgrounds, the gradient maker, zen mode, AI songs, shortcuts, auto-hide, the up-next peek and the tour.
 - It doesn't have the equalizer, spatial sound, the visualiser or crossfade: they need the raw audio, and Spotify's is copy-protected (DRM), so a page script most likely can't get it. Zen mode has no lyrics, since those come from Better Lyrics.
 - The settings and zen mode are two round buttons next to Spotify's Home button. Each site keeps its own settings.

@@ -176,6 +176,7 @@
     const busy = !!setEl;
     if (!busy) perfPart('hideBase', hideBase);
     syncAlbumBg();
+    if (!busy) perfPart('syncLyrics', syncLyrics);
     if (tick++ % 4 === 0 && !busy) { perfPart('syncGuideEntry', syncGuideEntry); }
     if (!busy && (performance.now() < scanUntil ? tick % 2 === 0 : tick % 8 === 2)) perfPart('sweepBg', sweepBg);
     perfPart('watchScan', watchScan);
@@ -208,7 +209,7 @@
   window.amOff = () => {
     changelogOff();
     tourOff(); clearInterval(timer); loopOff = true; cancelAnimationFrame(kickRaf);
-    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
+    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); lyricsOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
     for (const n of [bar, ppEl, toastEl, peekEl, fly, shade, edge, rope, shareStyle, peekStyle, ahStyle, keyStyle, themeStyle, styleEl,
       setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
     restoreCleared();

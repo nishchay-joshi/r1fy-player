@@ -6,6 +6,12 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.0', date: '2026-12-29', title: 'Lyrics', items: [
+      'The lyrics page is new: large lines over the album\'s colors, the one being sung lit up and the others faded and blurred, with the cover beside them. Point at the lyrics to read them all, click a line to jump to it',
+      'New settings page Lyrics: text size, blur, cover, or Spotify\'s own look',
+      'Fixed: the search list and other menus of Spotify were see-through',
+      'Background > Panel opacity: how solid the library and the page are. They are a little darker by default',
+    ] },
     { v: '0.1.2', date: '2026-12-29', title: 'Fix: a black page after a refresh in zen mode', items: [
       'A zen session that was still running came back as an empty black page after a refresh',
     ] },
