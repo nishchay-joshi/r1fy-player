@@ -65,6 +65,9 @@
     // changelog.js: the "What's new" popup. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
       min: 0, max: 0, def: 0, run: () => openWhatsNew() },
+    // pages.js: Spotify's top bar
+    { group: 'Misc', sub: 'Top bar', key: 'hideLogo', type: 'toggle', label: 'Hide the Spotify logo', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'hideInstall', type: 'toggle', label: 'Hide Install App', min: 0, max: 1, def: 1 },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -281,6 +284,8 @@
     if (setVars.textContent !== css) setVars.textContent = css;
     syncSpeed();
     document.documentElement.classList.toggle('am-easy-track', !!settings.easyTrack);
+    document.documentElement.classList.toggle('am-no-logo', !!settings.hideLogo);
+    document.documentElement.classList.toggle('am-no-install', !!settings.hideInstall);
     document.documentElement.classList.toggle('am-show-volpct', !!settings.volPct);
     document.documentElement.classList.toggle('am-dock', !settings.barFloat);
     applyRefraction();

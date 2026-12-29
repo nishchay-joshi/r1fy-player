@@ -3,8 +3,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.2.1';
-  const VERSION_NAME = '0.2.1';
+  const VERSION = '0.2.2';
+  const VERSION_NAME = '0.2.2';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -337,6 +337,9 @@
   hideStyle.textContent = `
     ${SP_BAR_ROW}, .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
       opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
+    /* the logo keeps its place, so the search stays in the middle */
+    html.am-no-logo [data-testid="global-nav-bar"] a[href="/"] { visibility: hidden; }
+    html.am-no-install [data-testid="global-nav-bar"] a[href="/download"] { display: none !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
     .am-pp-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(70px) saturate(160%) brightness(.45); }
@@ -1602,6 +1605,9 @@
     // changelog.js: the "What's new" popup. An 'action' row is a button, it has no value of its own
     { group: 'Misc', sub: 'Updates', key: 'whatsNewOpen', type: 'action', label: "What's new", button: 'Open',
       min: 0, max: 0, def: 0, run: () => openWhatsNew() },
+    // pages.js: Spotify's top bar
+    { group: 'Misc', sub: 'Top bar', key: 'hideLogo', type: 'toggle', label: 'Hide the Spotify logo', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'hideInstall', type: 'toggle', label: 'Hide Install App', min: 0, max: 1, def: 1 },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -1818,6 +1824,8 @@
     if (setVars.textContent !== css) setVars.textContent = css;
     syncSpeed();
     document.documentElement.classList.toggle('am-easy-track', !!settings.easyTrack);
+    document.documentElement.classList.toggle('am-no-logo', !!settings.hideLogo);
+    document.documentElement.classList.toggle('am-no-install', !!settings.hideInstall);
     document.documentElement.classList.toggle('am-show-volpct', !!settings.volPct);
     document.documentElement.classList.toggle('am-dock', !settings.barFloat);
     applyRefraction();
@@ -6112,6 +6120,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.2', date: '2026-12-29', title: 'A cleaner top bar', items: [
+      'The Spotify logo and Install App are hidden. Misc > Top bar brings them back',
+    ] },
     { v: '0.2.1', date: '2026-12-29', title: 'Fix: a block of color on the home page', items: [
       'The top of the home page turned into a flat block of color after pointing at one of the tiles there',
     ] },
