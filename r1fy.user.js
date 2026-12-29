@@ -1,26 +1,34 @@
 // ==UserScript==
 // @name         r1fy
 // @namespace    r1fy
-// @version      0.2.4
+// @version      0.3.0
 // @description  The r1ytm bar for the Spotify web player. A port of r1ytm by R1ftzy (MIT).
 // @match        https://open.spotify.com/*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
-// Runs before Spotify: keeps a handle on its media element (it is never added to the page), for the speed setting.
+// Runs before Spotify: keeps a handle on its media elements (the song's is never added to the page), for the speed, the
+// sound and the visualiser. Spotify also plays silent looping clips beside some songs: those must not be taken for it.
 (() => {
-  let last = null;
+  const seen = [];                       // the last few that played, newest last
   const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function (...a) { last = this; return play.apply(this, a); };
-  window.__r1media = () => last;
+  HTMLMediaElement.prototype.play = function (...a) {
+    const i = seen.indexOf(this);
+    if (i >= 0) seen.splice(i, 1);
+    seen.push(this);
+    if (seen.length > 12) seen.shift();
+    return play.apply(this, a);
+  };
+  const score = m => (m.muted || m.loop ? 0 : 8) + (m.mediaKeys ? 4 : 0) + (m.paused ? 0 : 2);
+  window.__r1media = () => seen.reduce((best, m) => (best && score(best) > score(m) ? best : m), null);
 })();
 // r1fy: the r1ytm bar, for the Spotify web player
 // Browser extension content script (Chrome + Firefox).
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.2.4';
-  const VERSION_NAME = '0.2.4';
+  const VERSION = '0.3.0';
+  const VERSION_NAME = '0.3.0';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -1615,6 +1623,64 @@
     { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
+    // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
+    { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqY', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqFocus', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialWidth', min: 0, max: 100, def: 50, change: () => applySound() },
+    { key: 'spatialRoom', min: 0, max: 100, def: 20, change: () => applySound() },
+    { key: 'visBlend', min: 0, max: 1, def: 1 },
+    // visualiser.js: its own section; its look changes at once (visRedo)
+    { group: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+      change: () => { applySound(); syncVis(); } },
+    { group: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+      dep: 'visualiser', change: () => syncVis() },
+    { group: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+      options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+      dep: () => !!settings.visualiser && settings.visColor === 4 },
+    // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
+    { group: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+      keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
+      dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
+    ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
+      ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
+    { group: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+      dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
+    { group: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+      options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+      options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+      fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
+    { group: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
+    // its most follows Count (lim): wider than a slot, the bars would overlap
+    { group: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
+    { group: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+      dep: () => !!settings.visualiser && settings.visColor !== 5 },
+    { group: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+      options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+      options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+      fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
+    { group: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+      options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
     { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
@@ -1686,7 +1752,7 @@
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
   const LATE_GROUPS = ['Lyrics', 'Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   /* refraction ("liquid glass"): an SVG displacement filter in the bar's backdrop-filter. The map is drawn for the bar's
      exact size and rounded shape: near the edge every pixel samples the background a little further inside, so it
      bends like the rim of a glass pane. Only Chromium supports url() filters in backdrop-filter; elsewhere the toggle is off. */
@@ -2097,10 +2163,12 @@
     });
     const showSeg = () => segBtns.forEach(([b, m]) => b.classList.toggle('am-on', layoutNow === m));
     showSeg();
-    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
+    buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed
     buildAiSettings(p);                            // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));     // visualiser.js
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
     showDeps();
@@ -2601,6 +2669,860 @@
     meltStyle.remove();
     meltGl?.gl.getExtension('WEBGL_lose_context')?.loseContext();
   };
+  /* ---------- sound: equalizer (a tone pad) and spatial sound ---------- */
+  // Spotify's media element (capture.js) is routed through the Web Audio API. That routing can NOT be undone without a reload, so nothing is
+  // connected until one of the two is first turned on. Turned off again, the graph passes the sound straight through.
+  //   video -> [equalizer] -> [spatial] -> limiter -> speakers       (the limiter only while one of them is on)
+  // Equalizer: one puck on a grid. Left / right tilts the sound (warmer / brighter: a low and a high shelf move by the
+  // same amount in opposite directions), down / up scoops the mids or pushes them forward. Broad or Focused: how wide.
+  // Spatial: the stereo image made wider, a little of each side fed late and dulled into the other, and a small room.
+  // It is an effect on the stereo sound, not 3D audio or Dolby Atmos.
+  const EQ_STEPS = 5, EQ_DB = 1.2;                       // the pad: -5..5 each way, 1.2 dB a step (a corner is 6 dB)
+  const canSound = !!(window.AudioContext && window.GainNode);
+
+  let actx = null, nodes = null, soundWired = '';
+  const soundSources = new WeakMap();                    // video element -> its source node (one per element, for good)
+  let soundSrc = null, soundVideo = null;
+  let soundHeard = false, soundSilent = 0, soundTime = 0, soundBroken = false;
+  const soundWanted = () => !soundBroken && !!(settings.eqOn || settings.spatialOn || settings.visualiser);
+
+  // a small room: decaying noise, different on each side (made once, only when the room is first used)
+  const roomImpulse = () => {
+    const rate = actx.sampleRate, len = Math.round(rate * 0.5), buf = actx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let seed = ch ? 12345 : 67890;                     // the same room every time
+      for (let i = Math.round(rate * 0.008); i < len; i++) {
+        seed = (seed * 48271) % 2147483647;
+        d[i] = (seed / 1073741823.5 - 1) * Math.pow(1 - i / len, 3);
+      }
+      let e = 0;
+      for (let i = 0; i < len; i++) e += d[i] * d[i];
+      const k = 1 / Math.sqrt(e);                        // energy 1: the wet gain below is then what you hear
+      for (let i = 0; i < len; i++) d[i] *= k;
+    }
+    return buf;
+  };
+
+  const buildNodes = () => {
+    const gain = () => actx.createGain();
+    const filter = (type, freq) => { const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; return f; };
+    const n = {
+      in: gain(),
+      // equalizer
+      pre: gain(), low: filter('lowshelf', 250), mid: filter('peaking', 1000), high: filter('highshelf', 4000),
+      // spatial: mid / side width, cross-feed, room
+      sIn: gain(), split: actx.createChannelSplitter(2), ll: gain(), lr: gain(), rl: gain(), rr: gain(),
+      merge: actx.createChannelMerger(2), cSplit: actx.createChannelSplitter(2), dl: actx.createDelay(0.01), dr: actx.createDelay(0.01),
+      cl: filter('lowpass', 1500), cr: filter('lowpass', 1500), cgl: gain(), cgr: gain(), cMerge: actx.createChannelMerger(2),
+      room: actx.createConvolver(), wet: gain(), sOut: gain(),
+      lim: actx.createDynamicsCompressor(), tap: actx.createAnalyser(), vis: actx.createAnalyser(),
+    };
+    n.vis.fftSize = 2048; n.vis.smoothingTimeConstant = 0.7; n.vis.minDecibels = -85; n.vis.maxDecibels = -20;   // visualiser.js
+    n.room.normalize = false;                            // the browser's own levelling made the room all but silent
+    n.sIn.channelCount = 2; n.sIn.channelCountMode = 'explicit';          // a mono source is made two equal sides
+    n.dl.delayTime.value = n.dr.delayTime.value = 0.0003;
+    n.lim.threshold.value = -1; n.lim.knee.value = 0; n.lim.ratio.value = 20; n.lim.attack.value = 0.003; n.lim.release.value = 0.1;
+    n.tap.fftSize = 512;
+    return n;
+  };
+
+  // the gains for the current settings (no reconnecting: safe while the music plays, e.g. a drag on the pad)
+  const soundLevels = () => {
+    if (!nodes) return;
+    const n = nodes, t = actx.currentTime;
+    const glide = (p, v) => p.setTargetAtTime(v, t, 0.03);
+    const tilt = settings.eqX * EQ_DB, contour = settings.eqY * EQ_DB, focused = !!settings.eqFocus;
+    n.low.frequency.value = focused ? 150 : 250;
+    n.high.frequency.value = focused ? 6000 : 4000;
+    n.mid.Q.value = focused ? 2.2 : 0.7;
+    glide(n.low.gain, -tilt); glide(n.high.gain, tilt); glide(n.mid.gain, contour);
+    // turned down by half the biggest boost (all of it would make every boost sound quieter); the limiter takes the rest.
+    // Worked out from the values set, not the gliding ones
+    const hz = new Float32Array(64), mag = new Float32Array(64), phase = new Float32Array(64), sum = new Float32Array(64);
+    for (let i = 0; i < 64; i++) hz[i] = 20 * Math.pow(1000, i / 63);
+    for (const [f, db] of [[n.low, -tilt], [n.high, tilt], [n.mid, contour]]) {
+      const c = new OfflineAudioContext(1, 1, actx.sampleRate).createBiquadFilter();
+      c.type = f.type; c.frequency.value = f.frequency.value; c.Q.value = f.Q.value; c.gain.value = db;
+      c.getFrequencyResponse(hz, mag, phase);
+      for (let i = 0; i < 64; i++) sum[i] += 20 * Math.log10(mag[i] || 1);
+    }
+    glide(n.pre.gain, Math.pow(10, -Math.max(0, ...sum) / 2 / 20));
+    const w = 1 + settings.spatialWidth / 100 * 1.2, a = (1 + w) / 2, b = (1 - w) / 2;
+    glide(n.ll.gain, a); glide(n.rr.gain, a); glide(n.lr.gain, b); glide(n.rl.gain, b);
+    glide(n.cgl.gain, 0.2); glide(n.cgr.gain, 0.2);
+    glide(n.wet.gain, settings.spatialRoom / 100 * 0.4);
+    glide(n.sOut.gain, 0.85);
+  };
+
+  const wireSound = () => {
+    const key = (settings.eqOn && !soundBroken ? 'e' : '') + (settings.spatialOn && !soundBroken ? 's' : '') +
+      (settings.spatialOn && settings.spatialRoom ? 'r' : '');
+    if (key === soundWired) return;
+    soundWired = key;
+    const n = nodes, eq = key.includes('e'), sp = key.includes('s');
+    for (const k in n) n[k].disconnect();
+    soundSrc.disconnect();
+    soundSrc.connect(n.tap);                             // only listened to (the silence check below)
+    soundSrc.connect(n.in);
+    let out = n.in;
+    if (eq) { out.connect(n.pre); n.pre.connect(n.low); n.low.connect(n.mid); n.mid.connect(n.high); out = n.high; }
+    if (sp) {
+      out.connect(n.sIn);
+      n.sIn.connect(n.split);
+      n.split.connect(n.ll, 0); n.split.connect(n.rl, 1); n.split.connect(n.lr, 0); n.split.connect(n.rr, 1);
+      n.ll.connect(n.merge, 0, 0); n.rl.connect(n.merge, 0, 0); n.lr.connect(n.merge, 0, 1); n.rr.connect(n.merge, 0, 1);
+      n.merge.connect(n.sOut);
+      n.sIn.connect(n.cSplit);                           // the other side, a little, late and dulled
+      n.cSplit.connect(n.dl, 0); n.dl.connect(n.cl); n.cl.connect(n.cgl); n.cgl.connect(n.cMerge, 0, 1);
+      n.cSplit.connect(n.dr, 1); n.dr.connect(n.cr); n.cr.connect(n.cgr); n.cgr.connect(n.cMerge, 0, 0);
+      n.cMerge.connect(n.sOut);
+      if (settings.spatialRoom) {
+        if (!n.room.buffer) n.room.buffer = roomImpulse();
+        n.sIn.connect(n.room); n.room.connect(n.wet); n.wet.connect(n.sOut);
+      }
+      out = n.sOut;
+    }
+    if (eq || sp) { out.connect(n.lim); n.lim.connect(actx.destination); out = n.lim; }
+    else out.connect(actx.destination);
+    out.connect(n.vis);                                  // the visualiser shows what is heard
+  };
+
+  // connect (when wanted), and bring the graph in line with the settings. Safe to call often
+  const applySound = () => {
+    if (!canSound || (!actx && !soundWanted())) return;
+    const v = realMedia();
+    if (!actx) {
+      // a context made before any click starts suspended, and a connected video would then be silent: wait for one
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      actx = new AudioContext({ latencyHint: 'playback' });
+      actx.addEventListener('statechange', () => applySound());
+    }
+    if (actx.state !== 'running') { actx.resume().catch(() => {}); return; }
+    if (v && v !== soundVideo) {
+      let src = soundSources.get(v);
+      if (!src) {
+        if (!soundWanted()) return;
+        try { src = actx.createMediaElementSource(v); }
+        catch (e) {                                      // another extension has it already
+          console.warn('[am-bar] sound: cannot connect to the video', e);
+          soundBroken = true;
+          toast("Sound effects can't be used: something else (another extension?) is processing the audio");
+          return;
+        }
+        soundSources.set(v, src);
+      }
+      if (soundSrc) soundSrc.disconnect();
+      if (!nodes) nodes = buildNodes();
+      soundSrc = src; soundVideo = v; soundWired = '#'; soundHeard = false; soundSilent = 0;
+    }
+    if (!soundSrc) return;
+    wireSound();
+    soundLevels();
+  };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { if (soundWanted() || actx) applySound(); }, { capture: true, passive: true });
+
+  // every tick (sync-loop.js): a new media element gets connected; and if the graph hears only silence while the video plays,
+  // the browser is not letting us read this audio: say so (only a reload brings the sound back)
+  const syncSound = () => {
+    syncVis();
+    if (!actx && !soundWanted()) return;
+    const v = realMedia();
+    if (v && (v !== soundVideo || actx?.state !== 'running')) applySound();
+    if (!soundSrc || soundHeard || soundBroken || !v || v.paused || v.muted || !v.volume || v.currentTime === soundTime) return;
+    soundTime = v.currentTime;
+    const d = new Float32Array(nodes.tap.fftSize);
+    nodes.tap.getFloatTimeDomainData(d);
+    if (d.some(x => x !== 0)) { soundHeard = true; soundSilent = 0; return; }
+    if (++soundSilent < 24) return;                      // ~6 s of playing with nothing at all
+    soundBroken = true;
+    wireSound();
+    console.warn('[am-bar] sound: the graph hears only silence');
+    toast("Sound effects can't read this audio. Reload the page to get the sound back", { label: 'Reload', run: () => location.reload() });
+    settings.eqOn = settings.spatialOn = settings.visualiser = 0;      // off after the reload
+    saveSettings();
+  };
+  const soundOff = () => {                               // amOff(): straight through (the routing itself stays)
+    soundBroken = true;
+    if (soundSrc) wireSound();
+  };
+
+  /* the settings page "Sound" (built by openSettings) */
+  const EQ_PRESETS = [['Flat', 0, 0], ['Warm', -3, 0], ['Bright', 3, 0], ['Vocal', 1, 3], ['Scoop', 0, -3]];
+  const eqWords = (x, y) => [x ? (x < 0 ? 'Warmer ' : 'Brighter ') + Math.abs(x) : '', y ? (y < 0 ? 'Mids back ' : 'Mids forward ') + Math.abs(y) : '']
+    .filter(Boolean).join(' · ') || 'Flat';
+
+  // the dot grid and its puck. Pointer: drag or click. Keys: arrows move, Home or a double click: back to the middle
+  const eqPad = (parent, changed) => {
+    const wrap = el('div', 'am-eq-wrap', parent);
+    el('span', 'am-eq-side am-eq-top', wrap).textContent = 'Forward';
+    el('span', 'am-eq-side am-eq-left', wrap).textContent = 'Warm';
+    const pad = el('div', 'am-eq-pad', wrap);
+    el('span', 'am-eq-side am-eq-right', wrap).textContent = 'Bright';
+    el('span', 'am-eq-side am-eq-bottom', wrap).textContent = 'Back';
+    pad.tabIndex = 0;
+    pad.setAttribute('role', 'slider');
+    pad.setAttribute('aria-label', 'Tone: left and right for warm or bright, up and down for the mids');
+    const puck = el('div', 'am-eq-puck', pad);
+    const size = EQ_STEPS * 2 + 1;
+    const show = () => {
+      puck.style.left = ((settings.eqX + EQ_STEPS + 0.5) / size * 100) + '%';
+      puck.style.top = ((EQ_STEPS - settings.eqY + 0.5) / size * 100) + '%';
+      pad.setAttribute('aria-valuetext', eqWords(settings.eqX, settings.eqY));
+      pad.setAttribute('aria-valuenow', String(settings.eqX));
+    };
+    const set = (x, y) => {
+      const c = v => Math.max(-EQ_STEPS, Math.min(EQ_STEPS, v));
+      if (c(x) === settings.eqX && c(y) === settings.eqY) return;
+      settings.eqX = c(x); settings.eqY = c(y);
+      if (!settings.eqOn) settings.eqOn = 1;             // moving the puck turns it on
+      show();
+      applySound();
+      changed();
+    };
+    const at = e => {
+      const r = pad.getBoundingClientRect();
+      set(Math.floor((e.clientX - r.left) / r.width * size) - EQ_STEPS, EQ_STEPS - Math.floor((e.clientY - r.top) / r.height * size));
+    };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pad.focus({ preventScroll: true });
+      pad.setPointerCapture(e.pointerId);
+      pad.classList.add('am-eq-drag');
+      at(e);
+    });
+    pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) at(e); });
+    pad.addEventListener('lostpointercapture', () => { pad.classList.remove('am-eq-drag'); saveSettings(); });
+    pad.addEventListener('dblclick', () => { set(0, 0); saveSettings(); });
+    pad.addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!d && e.key !== 'Home') return;
+      e.preventDefault();
+      e.stopPropagation();
+      set(d ? settings.eqX + d[0] : 0, d ? settings.eqY + d[1] : 0);
+      saveSettings();
+    });
+    show();
+    return show;
+  };
+
+  const buildSoundSettings = p => {
+    el('div', 'am-set-group', p).textContent = 'Sound';
+    el('div', 'am-set-subhead', p).textContent = 'Equalizer';
+    const card = el('div', 'am-set-card', p);
+    if (!canSound) { el('div', 'am-set-note', card).textContent = "This browser can't process the audio"; return; }   // speed etc. still follow
+    const save = () => { saveSettings(); applySound(); };
+    let showPad = null, showPreset = null, words = null, eqRow = null;
+    const refresh = () => {
+      words.textContent = eqWords(settings.eqX, settings.eqY);
+      showPreset();
+      const sw = eqRow.querySelector('.am-set-switch');
+      sw.classList.toggle('am-on', !!settings.eqOn);
+      sw.setAttribute('aria-checked', String(!!settings.eqOn));
+      card.classList.toggle('am-eq-off', !settings.eqOn);
+    };
+    eqRow = ui.toggle(card, 'Equalizer', () => settings.eqOn, v => { settings.eqOn = v; save(); refresh(); });
+    showPad = eqPad(card, refresh);
+    words = el('div', 'am-eq-words', card);
+    const chips = el('div', 'am-set-row am-eq-chips', card);
+    showPreset = ui.seg(chips, EQ_PRESETS.map((q, i) => [q[0], i]),
+      () => EQ_PRESETS.findIndex(q => q[1] === settings.eqX && q[2] === settings.eqY),
+      i => { settings.eqX = EQ_PRESETS[i][1]; settings.eqY = EQ_PRESETS[i][2]; settings.eqOn = 1; save(); showPad(); refresh(); }, 'am-set-wide');
+    const wide = el('div', 'am-set-row am-set-inline', card);
+    el('div', 'am-set-label', wide).textContent = 'Range';
+    ui.seg(wide, [['Broad', 0], ['Focused', 1]], () => settings.eqFocus, v => { settings.eqFocus = v; save(); });
+    refresh();
+
+    el('div', 'am-set-subhead', p).textContent = 'Spatial sound';
+    const s = el('div', 'am-set-card', p);
+    ui.toggle(s, 'Spatial sound', () => settings.spatialOn, v => { settings.spatialOn = v; save(); dim(); });
+    const wRow = ui.range(s, 'Width', 0, 100, 5, '%', () => settings.spatialWidth, v => { settings.spatialWidth = v; save(); });
+    const rRow = ui.range(s, 'Room', 0, 100, 5, '%', () => settings.spatialRoom, v => { settings.spatialRoom = v; save(); });
+    const dim = () => { for (const r of [wRow, rRow]) r.classList.toggle('am-set-dim', !settings.spatialOn); };
+    dim();
+  };
+
+  const soundStyle = el('style', null, document.head);
+  soundStyle.textContent = `
+    .am-eq-wrap { display: grid; grid-template-columns: 44px minmax(0, 260px) 44px; justify-content: center; align-items: center;
+      gap: 4px 8px; padding: 6px 0 2px; }
+    .am-eq-side { font-size: 11px; color: rgb(255 255 255 / .45); text-align: center; }
+    .am-eq-top { grid-column: 2; } .am-eq-bottom { grid-column: 2; }
+    /* 11 x 11 dots: each cell's dot in its middle; the middle row and column are brighter */
+    .am-eq-pad { position: relative; grid-column: 2; aspect-ratio: 1; touch-action: none; cursor: grab; border-radius: 16px; outline: none;
+      background: radial-gradient(circle, rgb(255 255 255 / .26) 0 1.8px, transparent 2.4px) 0 0 / calc(100% / 11) calc(100% / 11); }
+    .am-eq-pad::before, .am-eq-pad::after { content: ""; position: absolute; pointer-events: none;
+      background: radial-gradient(circle, rgb(255 255 255 / .45) 0 2px, transparent 2.6px); }
+    .am-eq-pad::before { left: calc(100% * 5 / 11); width: calc(100% / 11); top: 0; bottom: 0; background-size: 100% calc(100% / 11); }
+    .am-eq-pad::after { top: calc(100% * 5 / 11); height: calc(100% / 11); left: 0; right: 0; background-size: calc(100% / 11) 100%; }
+    .am-eq-left { grid-row: 2; grid-column: 1; } .am-eq-right { grid-row: 2; grid-column: 3; }
+    .am-eq-pad:focus-visible { box-shadow: 0 0 0 2px rgb(255 255 255 / .35); }
+    .am-eq-drag { cursor: grabbing; }
+    .am-eq-puck { position: absolute; z-index: 1; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none;
+      background: #fff; box-shadow: 0 6px 16px rgb(0 0 0 / .45), inset 0 0 0 8px #1ed760;
+      transition: left .16s cubic-bezier(.2, .9, .3, 1.3), top .16s cubic-bezier(.2, .9, .3, 1.3); }
+    .am-eq-off .am-eq-puck { box-shadow: 0 6px 16px rgb(0 0 0 / .45), inset 0 0 0 8px #777; }
+    .am-eq-words { text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .7); padding: 6px 0 2px; }
+    .am-eq-off .am-eq-wrap, .am-eq-off .am-eq-words { opacity: .55; }
+  `;
+  /* ---------- visualiser: the music as bars growing out of the player bar ---------- */
+  // Reads the sound after the equalizer and spatial sound (audio.js; turning this on connects the audio the same way).
+  // One canvas just behind the bar's edge that faces the page: up from a bar at the bottom or from a card in the sidebar,
+  // down from a bar at the top, sideways from a rail. It draws only while there is something to show: a playing song,
+  // the bar visible, the tab in front, animations on.
+  // Its look is on the Look page (settings-panel.js: visStyle, visColor, visCustom, visGradN, visG0-7, visArtN, visGradDir,
+  // visFlow, visBars, visWidth, visMirror, visGlow, visSmooth, visShape, visPeaks, visGravity, visFps, visPin,
+  // visHeight, visOpacity). Everything is drawn as if the bars grew up from a bar at the bottom; a transform turns that
+  // to the real side.
+  const VIS_MAX = 400, VIS_INSET = 18;
+  const VIS_RUSH = 60;                                                     // px a second: the colors, while two songs' blend
+  // Matrix: half-width katakana, digits and a few signs, as in the film
+  const VIS_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:.=*+-<>¦';
+  let visGrid = null;                                                      // the glyph in each cell, changing a few at a time
+  const visCanvas = el('canvas', 'am-vis');
+  // Glass: a layer with the bar's own tint and blur (backdrop-filter), cut to the shapes each frame (clip-path); the
+  // canvas draws only their light rims on top. Matrix has no shapes to cut: its glyphs stay plain
+  const visGlass = el('div', 'am-vis-glass');
+  const visLevels = new Float32Array(VIS_MAX);
+  // Motion, from cava (github.com/karlstav/cava, cavacore.c): bands spaced by pitch, 50 Hz - 10 kHz; each band the
+  //  average magnitude times its top frequency^0.85; then gravity falloff (out = peak * (1 - fall^2 * g), fall += 0.028
+  //  a frame, g = (66 / fps)^2.5 * 2 / noise reduction), the integral (out = mem * nr / (66 / fps)^0.1 + out) and auto
+  //  sensitivity (x (1 - 0.02 * 66 / fps) on overshoot, x (1 + 0.001 * 66 / fps) else, x 1.1 more until the first).
+  //  cava's constants are taken at 60 fps, and each step is scaled to the frame's real length (f), so it moves the same
+  //  at 30, 60 or 240 frames a second.
+  // Shape (visShape, from cava's monstercat_filter): 1 Monstercat, each bar lifts the ones beside it to at least its
+  //  height / 1.5^distance; 2 Waves, each bar / 1.25, then lifts the ones beside it to its height - distance^2 (px).
+  // Peaks (visPeaks, from audioMotion-analyzer): held 500 ms, then 1 Fall (free fall, gravity visGravity thousand
+  //  px/s^2 on a 1080 px analyser, so scaled to the visualiser's height) or 2 Fade (gone over 750 ms). Worked out from
+  //  the time since the last frame, so they move the same at any frame rate. 3 Bounce (r1ytm's): the peak is a ball
+  //  thrown up by its bar, falling with the same gravity and bouncing off the bar.
+  const visOut = new Float32Array(VIS_MAX), visHold = new Float32Array(VIS_MAX), visPk = new Float32Array(VIS_MAX);
+  const visPkV = new Float32Array(VIS_MAX), visPkA = new Float32Array(VIS_MAX), visPrevO = new Float32Array(VIS_MAX), visEq = new Float32Array(VIS_MAX);
+  const cava = { peak: new Float32Array(VIS_MAX), fall: new Float32Array(VIS_MAX), mem: new Float32Array(VIS_MAX),
+    prev: new Float32Array(VIS_MAX), sens: 1, init: true };
+  const VIS_LO = 50, VIS_HI = 10000, VIS_FFT = 4096;                      // cava's cut-offs; 4096 for the bass
+  let visF = null, visCtx = null;
+  let visRaf = 0, visAt = 0, visLast = 0, visEdges = null, visEdgesFor = '', visBox = null, visBoxAt = 0;
+  let visArtSrc = '', visArt = null;                                       // the cover's main colors, most first: [[r, g, b]], or null
+  // gradients (Rainbow, Gradient, Album with more than one color): the colors go round a loop; visPhase is how far
+  // the flow has moved them (0-1). A still one is made once and kept (visGradKey)
+  let visPhase = 0, visGradKey = '', visGradFill = null;
+  // Flow: Wave (visFlowMode 1): a sudden jump of a bar sends a ripple of color out from where it is (along the bar), or
+  // up from the base (Vertical). Cheap: nothing is drawn for it; the ripples only move the gradient's color stops,
+  // which a moving gradient makes again each frame anyway. At most VIS_WAVES at a time (the oldest gives way), each
+  // a place (0-1 along the gradient), an age (s) and a strength (part of the loop the colors move by)
+  const VIS_WAVES = 8, visWx = new Float32Array(VIS_WAVES), visWt = new Float32Array(VIS_WAVES).fill(9), visWa = new Float32Array(VIS_WAVES);
+  const visWPrev = new Float32Array(VIS_MAX);
+  let visWNext = 0, visWGap = 0;
+  const VIS_W_SPEED = 0.7, VIS_W_LIFE = 0.9, VIS_W_WIDTH = 0.07;   // part of the length a second, s, part of the length
+  const visWaving = () => settings.visFlowMode === 1 && visWt.some(t => t < VIS_W_LIFE * 4);
+  // how far the ripples move the colors at x (0-1 along the gradient)
+  const visWaveAt = x => {
+    let o = 0;
+    for (let w = 0; w < VIS_WAVES; w++) {
+      const t = visWt[w];
+      if (t >= VIS_W_LIFE * 4) continue;
+      const d = (Math.abs(x - visWx[w]) - t * VIS_W_SPEED) / VIS_W_WIDTH;
+      if (d > -3 && d < 3) o += visWa[w] * Math.exp(-d * d - t / VIS_W_LIFE);
+    }
+    return o;
+  };
+  const visGradOn = () => !!settings.visualiser &&
+    (settings.visColor === 2 || settings.visColor === 6 || (settings.visColor === 1 && settings.visArtN > 1));
+  const visHex = n => [n >> 16 & 255, n >> 8 & 255, n & 255];
+  // the gradient's colors ('rainbow', or [[r, g, b]]), or null for one plain color
+  const VIS_BLEND_MS = 2500;
+  let visBlend = null;                                   // { from, to: two colors each, t0, ms } while they blend
+  const visTwo = c => [c[0], c[1] || c[0].map(v => v + (255 - v) * 0.5 | 0)];
+  // one loop of four colors: the new pair comes in first, then the old pair gives way to it
+  const visBlendPalette = () => {
+    if (!visBlend) return null;
+    const { from, to, t0, ms } = visBlend, k = (performance.now() - t0) / ms;
+    if (k >= 1 || settings.visColor !== 1 || !settings.visBlend) { visBlend = null; visGradKey = ''; return null; }
+    const lerp = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u | 0), inK = Math.min(1, k / 0.3), outK = Math.max(0, (k - 0.7) / 0.3);
+    return [0, 1].map(i => lerp(from[i], to[i], outK)).concat([0, 1].map(i => lerp(from[i], to[i], inK)));
+  };
+  const visPalette = () => {
+    const c = settings.visColor;
+    const both = visBlendPalette();                      // two songs' colors, at a song change
+    if (both) return both;
+    if (c === 2) return 'rainbow';
+    if (c === 6) return Array.from({ length: settings.visGradN || 3 }, (_, i) => visHex(settings['visG' + i] | 0));
+    if (c === 1 && visArt && settings.visArtN > 1) return visArt.slice(0, settings.visArtN);
+    return null;
+  };
+  // the color at t around the loop (it goes back to the first color, so a moving gradient has no seam)
+  const visMix = (pal, t) => {
+    t -= Math.floor(t);
+    if (pal === 'rainbow') return `hsl(${(t * 360).toFixed(1)} 90% 65%)`;
+    const x = t * pal.length, i = Math.floor(x) % pal.length, a = pal[i], b = pal[(i + 1) % pal.length], u = x - Math.floor(x);
+    return `rgb(${a[0] + (b[0] - a[0]) * u | 0} ${a[1] + (b[1] - a[1]) * u | 0} ${a[2] + (b[2] - a[2]) * u | 0})`;
+  };
+  // how much of the loop shows across the bars: a still gradient runs first color to last (no way back), a moving one
+  // the whole loop
+  const visSpan = pal => +settings.visFlow || settings.visFlowMode === 1 || visBlend ? 1 : pal === 'rainbow' ? 300 / 360 : (pal.length - 1) / pal.length;
+  // the fill from p0 (t = 0) to p1, in the space g draws in now; mirror: from the middle out to both ends
+  const visGrad = (g, pal, p0, p1, mirror) => {
+    const wave = visWaving(), gr = g.createLinearGradient(p0[0], p0[1], p1[0], p1[1]), span = visSpan(pal), S = wave ? 48 : 32;
+    for (let s = 0; s <= S; s++) {
+      const x = s / S;
+      gr.addColorStop(x, visMix(pal, (mirror ? Math.abs(x - 0.5) * 2 : x) * span - visPhase - (wave ? visWaveAt(x) : 0)));
+    }
+    return gr;
+  };
+
+  const visStop = () => {
+    if (visRaf) cancelAnimationFrame(visRaf);
+    visRaf = 0;
+    visLevels.fill(0);
+    visBox = null;
+    visLast = 0;
+    visGradKey = '';
+    visCanvas.remove();
+    visGlass.remove();
+    visGlass.amPath = '';
+  };
+  // a look setting changed: placed and measured again on the next frame
+  const visRedo = () => { visBox = null; visEdgesFor = ''; visGradKey = ''; visLevels.fill(0); visPk.fill(0); visPkV.fill(0); visPrevO.fill(0); visWPrev.fill(0); visWt.fill(9); cava.mem.fill(0); cava.peak.fill(0); syncVis(); };
+  const visShowable = () => !!settings.visualiser && !soundBroken && !reduceMotion.matches && !zenEl && !document.hidden &&
+    (!settings.visPlayerOnly || document.documentElement.classList.contains('am-player-open')) &&
+    !['am-hidden', 'am-autohid', 'am-idle'].some(c => bar.classList.contains(c));
+  // Count is how many fit across a bar as wide as the screen: one slot's size, the same on every bar and in any window.
+  // A shorter bar (Compact, a rail, a smaller window) shows fewer, not thinner. The screen, not the window: with the
+  // window, resizing it changed the size of the bars and the top of Width
+  const visSlot = () => Math.max(2, (Math.max(screen.width || 0, 320) - 2 * VIS_INSET) / Math.max(4, settings.visBars || 64));
+  const visCount = len => Math.max(4, Math.min(VIS_MAX, Math.round(len / visSlot())));
+  // the most Width can be at this Count: a whole slot (the bars touch)
+  const visWidthMax = () => Math.max(2, Math.min(40, Math.floor(visSlot())));
+  // the number of bands: half the bars from the middle (each band shows twice)
+  const visBands = n => settings.visMirror ? Math.ceil(n / 2) : n;
+
+  // which FFT bins each band covers: spaced by pitch, not by frequency
+  const visBins = (n, rate, size, lo = VIS_LO, hi = VIS_HI) => {
+    const out = [];
+    for (let i = 0; i <= n; i++) out.push(Math.round(lo * Math.pow(hi / lo, i / n) / rate * size));
+    for (let i = 1; i <= n; i++) out[i] = Math.max(out[i], out[i - 1] + 1);     // at least one bin each
+    return out;
+  };
+
+  // the cover's main colors, for Color: Album. Read from a small copy of the art (the art hosts allow it): its pixels
+  // in 12 hue groups and one of grays, the most colorful counting most; the biggest groups, each made light enough to
+  // see on a dark page. Only when the cover changes
+  // the colors of the image at src, most first ([[r, g, b]]), or null when it can't be read
+  const coverColors = (src, done) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 32;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, 32, 32);
+        const d = g.getImageData(0, 0, 32, 32).data;
+        const bk = Array.from({ length: 13 }, () => [0, 0, 0, 0]);
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], gr = d[i + 1], b = d[i + 2], mx = Math.max(r, gr, b), s = mx - Math.min(r, gr, b);
+          let h = 12;
+          if (s > 28) {
+            h = mx === r ? (gr - b) / s : mx === gr ? 2 + (b - r) / s : 4 + (r - gr) / s;
+            h = Math.floor(((h + 6) % 6) * 2) % 12;
+          }
+          const k = s * s + 1, o = bk[h];
+          o[0] += r * k; o[1] += gr * k; o[2] += b * k; o[3] += k;
+        }
+        const total = bk.reduce((a, o) => a + o[3], 0);
+        done(bk.filter(o => o[3] > total * 0.04).sort((a, b) => b[3] - a[3]).map(o => {
+          const rgb = o.slice(0, 3).map(x => x / o[3]), lift = 220 / Math.max(1, ...rgb);
+          return rgb.map(x => Math.min(255, x * lift) | 0);
+        }));
+      } catch { done(null); }
+    };
+    img.onerror = () => done(null);
+    img.src = src;
+  };
+  const visArtColor = () => {
+    const src = !bar.classList.contains('am-idle') && art.src;
+    if (!src || src === visArtSrc) return;
+    visArtSrc = src;
+    coverColors(src, colors => {
+      if (visArtSrc !== src) return;
+      // Look > Blend visualiser colors: from the last cover's to this one's
+      if (settings.visBlend && visArt && colors && settings.visColor === 1) {
+        visBlend = { from: visTwo(visArt), to: visTwo(colors), t0: performance.now(), ms: VIS_BLEND_MS };
+      }
+      visArt = colors;
+      visGradKey = '';
+    });
+  };
+
+  // under the bar and everything that grows out of it (the rail's tape, the peek): one below the lowest of them
+  const visUnder = () => {
+    const zs = [bar, fly, peekEl].filter(n => n && n.isConnected).map(n => parseInt(getComputedStyle(n).zIndex, 10)).filter(Number.isFinite);
+    return (zs.length ? Math.min(...zs) : 100000) - 1;
+  };
+  // the canvas along the bar's page-facing edge: { len, depth, dir, k }; dir = the way the bars grow
+  const visPlace = () => {
+    const r = bar.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const upright = r.height > r.width * 1.5;                             // the rail
+    const dir = upright ? (posNow === 'right' ? 'left' : 'right') : posNow === 'top' ? 'down' : 'up';
+    const depth = Math.round((settings.visHeight || 80) * (parseFloat(getComputedStyle(bar).getPropertyValue('--am-size')) || 1));
+    const len = Math.max(0, Math.round((upright ? r.height : r.width) - 2 * VIS_INSET));
+    const w = upright ? depth : len, h = upright ? len : depth;
+    const left = upright ? (dir === 'right' ? r.right : r.left - depth) : r.left + VIS_INSET;
+    const top = upright ? r.top + VIS_INSET : (dir === 'down' ? r.bottom : r.top - depth);
+    Object.assign(visCanvas.style, { left: Math.round(left) + 'px', top: Math.round(top) + 'px', width: w + 'px', height: h + 'px',
+      zIndex: String(visUnder()) });
+    Object.assign(visGlass.style, { left: visCanvas.style.left, top: visCanvas.style.top, width: w + 'px', height: h + 'px',
+      zIndex: String(visUnder() - 1) });
+    const k = Math.min(2, devicePixelRatio || 1);
+    if (visCanvas.width !== Math.round(w * k) || visCanvas.height !== Math.round(h * k)) {
+      visCanvas.width = Math.round(w * k); visCanvas.height = Math.round(h * k);
+    }
+    return { len, depth, dir, k };
+  };
+  // draw as "up from the bottom" (x along the bar, y down from the tips to the base at y = depth); this turns it
+  const visTurn = (g, { len, depth, dir, k }) => {
+    if (dir === 'up') g.setTransform(k, 0, 0, k, 0, 0);
+    else if (dir === 'down') g.setTransform(k, 0, 0, -k, 0, depth * k);
+    else if (dir === 'right') g.setTransform(0, -k, -k, 0, depth * k, len * k);    // low notes at the bottom
+    else g.setTransform(0, -k, k, 0, 0, len * k);
+  };
+
+  const visFrame = now => {
+    visRaf = 0;
+    if (!visShowable() || !nodes || !soundSrc) { visStop(); return; }
+    visRaf = requestAnimationFrame(visFrame);
+    // Frame rate (visFps): 30 or 60 a second, or 0 = every frame the screen shows. The next frame is due one interval
+    // after the last was due (not after it was drawn), so on a 144 Hz screen 60 stays 60 on average
+    const iv = settings.visFps ? 1000 / settings.visFps : 0;
+    if (iv && now - visAt < iv - 1.5) return;
+    visAt = iv ? Math.max(visAt + iv, now - iv) : now;
+    // the time since the last frame drawn, in 60ths of a second: the motion below is the same at any frame rate
+    const f = Math.min(6, Math.max(0.05, (now - (visLast || now - 1000 / 60)) / (1000 / 60)));
+    visLast = now;
+    if (!visCanvas.isConnected) document.body.append(visCanvas);
+    // placed and measured again 6 times a second (not every frame: at 240 a second that would be costly)
+    if (!visBox || now - visBoxAt > 160) { visBoxAt = now; visBox = visPlace(); if (settings.visColor === 1) visArtColor(); }
+    if (!visBox || !visBox.len) return;
+    const an = nodes.vis, n = visCount(visBox.len), bands = visBands(n);
+    if (an.fftSize !== VIS_FFT) an.fftSize = VIS_FFT;
+    if (an.smoothingTimeConstant !== 0) an.smoothingTimeConstant = 0;  // cava smooths by itself
+    const rate = actx.sampleRate, size = an.fftSize, bins = an.frequencyBinCount;
+    if (!visF || visF.length !== bins) visF = new Float32Array(bins);
+    const key = bands + '/' + size + '/' + rate;
+    if (visEdgesFor !== key) {
+      visEdgesFor = key;
+      visEdges = visBins(bands, rate, size);
+      for (let i = 0; i < bands; i++) visEq[i] = Math.pow(visEdges[i + 1] * rate / size, 0.85);    // cava's eq
+    }
+    const v = video(), playing = !!v && !v.paused;
+    if (playing) an.getFloatFrequencyData(visF); else visF.fill(-200);
+    const nr = Math.max(0, Math.min(100, settings.visSmooth ?? 80)) / 100;    // Smoothing: cava's noise reduction
+    let any = false;
+    // cava's steps for one 60th of a second, scaled to this frame (f): gravity by the time fallen, the integral kept
+    // by keep^f with the input scaled so the level it settles at is the same, auto sensitivity per 60th
+    const fm = 66 / 60, grav = Math.pow(fm, 2.5) * 2 / Math.max(0.01, nr), a60 = nr / Math.pow(fm, 0.1);
+    const keep = Math.pow(a60, f), gain = a60 < 1 ? (1 - keep) / (1 - a60) : f;
+    let over = false, silent = true;
+    for (let i = 0; i < bands; i++) {
+      const b0 = visEdges[i], b1 = Math.max(b0, Math.min(bins - 1, visEdges[i + 1] - 1));
+      let sum = 0;
+      for (let b = b0; b <= b1; b++) { const x = visF[b]; if (x > -200) sum += Math.exp(x * 0.1151292546); }    // dB to magnitude
+      let out = sum / (b1 - b0 + 1) * visEq[i];
+      if (out > 1e-7) silent = false;
+      out *= cava.sens;
+      if (out < cava.prev[i] && nr > 0.1) {                               // gravity
+        out = cava.peak[i] * (1 - cava.fall[i] * cava.fall[i] * grav);
+        if (out < 0) out = 0;
+        cava.fall[i] += 0.028 * f;
+      } else { cava.peak[i] = out; cava.fall[i] = 0; }
+      cava.prev[i] = out;
+      out = cava.mem[i] * keep + out * gain;                              // integral
+      cava.mem[i] = out;
+      if (out > 1) { over = true; out = 1; }
+      visLevels[i] = out;
+      if (out > 0.01) any = true;
+    }
+    if (over) { cava.sens *= Math.pow(1 - 0.02 * fm, f); cava.init = false; }    // auto sensitivity
+    else if (!silent) { cava.sens *= Math.pow(1 + 0.001 * fm, f); if (cava.init) cava.sens *= Math.pow(1 + 0.1 * fm, f); }
+    // Shape: cava's monstercat filter or its waves, on a copy (the smoothing keeps its own values)
+    const dpx = visBox.depth, shape = settings.visShape | 0;
+    for (let i = 0; i < bands; i++) visOut[i] = visLevels[i] * dpx;
+    if (shape === 2) {
+      for (let z = 0; z < bands; z++) {
+        visOut[z] /= 1.25;
+        // each lift is d^2 px less: past sqrt(height) it is nothing, so it stops there
+        const top = visOut[z], reach = Math.min(bands, Math.ceil(Math.sqrt(Math.max(0, top))));
+        for (let d = 1; d < reach; d++) {
+          const h = top - d * d;
+          if (z - d >= 0 && visOut[z - d] < h) visOut[z - d] = h;
+          if (z + d < bands && visOut[z + d] < h) visOut[z + d] = h;
+        }
+      }
+    } else if (shape === 1) {
+      for (let z = 0; z < bands; z++) {
+        let p = 1;
+        for (let d = 1; d < bands; d++) {
+          p *= 1.5;
+          const h = visOut[z] / p;
+          if (h < 0.3) break;                                            // too small to see: the rest are smaller
+          if (z - d >= 0 && visOut[z - d] < h) visOut[z - d] = h;
+          if (z + d < bands && visOut[z + d] < h) visOut[z + d] = h;
+        }
+      }
+    }
+    for (let i = 0; i < bands; i++) visOut[i] = Math.min(1, visOut[i] / dpx);
+    // Peaks: audioMotion's hold, then free fall or fade
+    const peaks = settings.visPeaks | 0, dt = f / 60;
+    if (peaks === 3) {
+      // Bounce: each peak is a ball on its bar. A rising bar carries it up; when the bar slows, the ball flies on above
+      // it, falls with gravity and bounces off the bar, a little less each time (visPkV: its speed up, heights/s).
+      // The speed it takes from the bar is eased toward vMax: the biggest throw goes up to 0.35 of the height higher,
+      // less near the top, so it stays inside
+      const gH = (settings.visGravity || 3.8) * 1000 / 1080;
+      for (let i = 0; i < bands; i++) {
+        const o = visOut[i], bv = (o - visPrevO[i]) / Math.max(0.001, dt);
+        const vMax = Math.sqrt(2 * gH * Math.max(0.04, Math.min(0.35, (1 - o) * 0.85)));
+        visPrevO[i] = o;
+        visPkV[i] -= gH * dt;
+        visPk[i] += visPkV[i] * dt;
+        if (visPk[i] > 1) { visPk[i] = 1; if (visPkV[i] > 0) visPkV[i] = 0; }
+        if (visPk[i] <= o) {                                               // on the bar
+          const hit = -visPkV[i];                                         // how fast it came down onto it
+          visPk[i] = o;
+          // pushed by the bar: it keeps the speed it has (gravity takes it away), the bar can only add to it
+          const push = bv > 0 ? vMax * (1 - Math.exp(-bv / vMax)) : 0;
+          visPkV[i] = Math.max(hit > 0.25 ? hit * 0.45 : 0, Math.min(vMax, Math.max(-hit, push)));    // or a bounce
+        }
+        visPkA[i] = 1;
+        if (visPk[i] > 0.01) any = true;
+      }
+    } else if (peaks) {
+      const gH = (settings.visGravity || 3.8) * 1000 / 1080;            // heights per second squared
+      for (let i = 0; i < bands; i++) {
+        if (visPk[i] > 0 && visPkA[i] > 0) {
+          visHold[i] -= dt * 1000;
+          if (visHold[i] < 0) {
+            if (peaks === 2) visPkA[i] = Math.max(0, 1 + visHold[i] / 750);
+            else { visPkV[i] += gH * dt; visPk[i] -= visPkV[i] * dt; }
+            if (visPkA[i] <= 0 || visPk[i] <= 0) visPk[i] = 0;
+          }
+        }
+        if (visOut[i] >= visPk[i]) { visPk[i] = visOut[i]; visHold[i] = 500; visPkV[i] = 0; visPkA[i] = 1; }
+        if (visPk[i] > 0.01) any = true;
+      }
+    }
+    const { len, depth, k } = visBox;
+    const g = visCtx || (visCtx = visCanvas.getContext('2d'));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, visCanvas.width, visCanvas.height);
+    if (!any && !playing) { visStop(); return; }                          // paused and fallen: nothing left to draw
+    visTurn(g, visBox);
+
+    // the level of each slot along the bar: low to high, or from the middle out
+    const half = (n - 1) / 2;
+    const bandOf = j => settings.visMirror ? Math.min(bands - 1, Math.round(Math.abs(j - half) / half * (bands - 1))) : j;
+    // Pin the ends (visPin): the outer bars eased down to the base (smoothstep over 5% of them, at least 2), so no end
+    // stands tall at the edge; Line also starts and ends on the base
+    const pinW = Math.max(2, n * 0.05);
+    const pin = j => {
+      if (!settings.visPin) return 1;
+      const e = Math.min(1, (Math.min(j, n - 1 - j) + 0.5) / pinW);
+      return e * e * (3 - 2 * e);
+    };
+    const level = j => visOut[bandOf(j)] * pin(j);
+    // the peak marks, drawn last: a short line over each bar (a dot for Dots, a glyph's place for Matrix)
+    const drawPeaks = (shapeAt) => {
+      if (!peaks) return;
+      const a0 = g.globalAlpha;
+      g.shadowBlur = 0;
+      for (let j = 0; j < n; j++) {
+        const b = bandOf(j), pk = visPk[b] * pin(j);
+        if (pk <= 0.01) continue;
+        g.globalAlpha = a0 * (peaks === 2 ? visPkA[b] : 1);
+        shapeAt(j, pk);
+      }
+      g.globalAlpha = a0;
+    };
+    const pal = visPalette(), flow = +settings.visFlow || 0, vert = settings.visGradDir === 1;
+    // Flow speed 1: once round in 25 s. While two songs' colors blend it runs faster
+    const rush = visBlend && settings.visColor === 1 ? Math.max(flow * 0.1, VIS_RUSH * 1.5 / Math.max(1, len)) : 0;
+    if (pal && (flow || rush)) visPhase = (visPhase + (rush || flow * 0.04) * dt) % 1;
+    const gEnds = vert ? [[0, depth], [0, 0]] : [[0, 0], [len, 0]], gMirror = !vert && !!settings.visMirror;
+    if (pal && settings.visFlowMode === 1) {
+      // Wave: the ripples age; a new one from the bar that jumped the most this frame, if it jumped fast enough (in
+      // heights a second, so the same at any frame rate) and the last one is at least 90 ms old
+      for (let w = 0; w < VIS_WAVES; w++) if (visWt[w] < 9) visWt[w] += dt;
+      visWGap -= dt;
+      let best = 0, at = -1;
+      for (let i = 0; i < bands; i++) {
+        const r = (visOut[i] - visWPrev[i]) / Math.max(0.001, dt);
+        visWPrev[i] = visOut[i];
+        if (r > best && visOut[i] > 0.2) { best = r; at = i; }
+      }
+      if (best > 2.5 && at >= 0 && visWGap <= 0) {
+        visWGap = 0.09;
+        const a = 0.06 + 0.22 * Math.min(1, (best - 2.5) / 8);
+        // its place along the gradient: the bar's; from the middle, the bar on the right-hand side (the gradient
+        // there is mirrored, so the ripple shows on both); Vertical: the base
+        const x = vert ? 0 : gMirror ? 0.5 + 0.5 * (at + 0.5) / bands : (at + 0.5) / bands;
+        visWx[visWNext] = x; visWt[visWNext] = 0; visWa[visWNext] = a;
+        visWNext = (visWNext + 1) % VIS_WAVES;
+        if (gMirror) { visWx[visWNext] = 1 - x; visWt[visWNext] = 0; visWa[visWNext] = a; visWNext = (visWNext + 1) % VIS_WAVES; }
+      }
+    }
+    let color = settings.visColor === 1 && visArt ? `rgb(${visArt[0].join(' ')})` :
+      settings.visColor === 4 ? '#' + (settings.visCustom | 0).toString(16).padStart(6, '0') : '#ffffff';
+    let glowColor = color;
+    if (pal) {
+      // a still one is kept until something changes; a moving one is made again each frame (33 stops: cheap)
+      const gk = flow || visBlend || visWaving() ? '' : [JSON.stringify(pal), len, depth, vert, gMirror].join('/');
+      if (!gk || gk !== visGradKey || !visGradFill) { visGradFill = visGrad(g, pal, gEnds[0], gEnds[1], gMirror); visGradKey = gk; }
+      color = visGradFill;
+      glowColor = visMix(pal, visSpan(pal) / 2 - visPhase);
+    }
+    // Glass: the blurred layer is cut to the shapes (glassCut below); here a faint sheen, brighter at the tips, and rims
+    const glass = settings.visColor === 5;
+    const cut = glass && settings.visStyle !== 3;
+    if (glass) {
+      color = g.createLinearGradient(0, depth, 0, 0);
+      color.addColorStop(0, 'rgba(255, 255, 255, 0.02)');
+      color.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+    }
+    const rim = () => { if (!glass) return; g.shadowBlur = 0; g.strokeStyle = 'rgba(255, 255, 255, 0.45)'; g.lineWidth = 1; g.stroke(); };
+    g.globalAlpha = glass ? 1 : (settings.visOpacity || 100) / 100;     // Glass: the bar's opacity, on the layer
+    // the cut for the glass layer, in its own (page) pixels: the same shapes, turned to the bar's side
+    const { dir } = visBox;
+    const P = (x, y) => (dir === 'up' ? [x, y] : dir === 'down' ? [x, depth - y] : dir === 'right' ? [depth - y, len - x] : [y, len - x])
+      .map(v => v.toFixed(1)).join(' ');
+    let cutPath = '';
+    g.fillStyle = g.strokeStyle = color;
+    g.shadowBlur = settings.visGlow ? 10 * k : 0;
+    g.shadowColor = glass ? 'rgba(255, 255, 255, .8)' : glowColor;
+    const step = len / n, bw = Math.max(1, Math.min(settings.visWidth || 10, step));     // Width, at most a slot
+
+    if (settings.visStyle === 3) {                                        // Matrix: columns of changing glyphs
+      // drawn upright on every side: each glyph's place is turned, not the glyph
+      const size = Math.max(7, Math.min(step * 0.95, bw + 4)), rows = Math.max(1, Math.floor(depth / size));
+      if (!visGrid || visGrid.length !== n * rows) visGrid = Array.from({ length: n * rows }, () => Math.random() * VIS_GLYPHS.length | 0);
+      for (let c = 0; c < visGrid.length * 0.04; c++) visGrid[Math.random() * visGrid.length | 0] = Math.random() * VIS_GLYPHS.length | 0;
+      const { dir } = visBox;
+      const at = (x, y) => dir === 'up' ? [x, y] : dir === 'down' ? [x, depth - y] : dir === 'right' ? [depth - y, len - x] : [y, len - x];
+      const a0 = g.globalAlpha;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      if (glass) color = 'rgba(255, 255, 255, 0.45)';
+      else if (pal) color = visGrad(g, pal, at(...gEnds[0]), at(...gEnds[1]), gMirror);    // in page space here
+      g.font = `600 ${size}px ui-monospace, "MS Gothic", "Noto Sans Mono CJK JP", monospace`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (let j = 0; j < n; j++) {
+        const lit = Math.round(level(j) * rows);
+        for (let m = 0; m < lit; m++) {
+          const [cx, cy] = at(j * step + step / 2, depth - size / 2 - m * size);
+          const head = m === lit - 1;
+          g.globalAlpha = a0 * (head ? 1 : 0.3 + 0.6 * (m + 1) / lit);
+          g.fillStyle = head ? '#ffffff' : color;
+          g.fillText(VIS_GLYPHS[visGrid[j * rows + m]], cx, cy);
+        }
+      }
+      g.globalAlpha = a0;
+      g.fillStyle = '#ffffff';
+      drawPeaks((j, pk) => {                                              // the peak: a white glyph left at its row
+        const m = Math.min(rows - 1, Math.max(0, Math.round(pk * rows) - 1));
+        if (m < Math.round(level(j) * rows)) return;
+        const [cx, cy] = at(j * step + step / 2, depth - size / 2 - m * size);
+        g.fillText(VIS_GLYPHS[visGrid[j * rows + m]], cx, cy);
+      });
+    } else if (settings.visStyle === 1) {                                        // Line: a smooth curve over the tops
+      const pts = [];
+      for (let j = 0; j < n; j++) pts.push([j * step + step / 2, depth - Math.max(1, level(j) * depth)]);
+      // the two ends: on the base when pinned, else level with the first and last points
+      pts.unshift([0, settings.visPin ? depth - 1 : pts[0][1]]);
+      pts.push([len, settings.visPin ? depth - 1 : pts[n][1]]);
+      const m = pts.length;
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < m - 1; j++) g.quadraticCurveTo(pts[j][0], pts[j][1], (pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2);
+      g.lineTo(pts[m - 1][0], pts[m - 1][1]);
+      g.lineWidth = glass ? 1.5 : 2;
+      g.lineJoin = g.lineCap = 'round';
+      if (glass) g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      g.stroke();
+      g.lineTo(len, depth);
+      g.lineTo(0, depth);
+      g.closePath();
+      if (cut) {
+        cutPath = `M${P(0, depth)}L${P(0, pts[0][1])}`;
+        for (let j = 1; j < m - 1; j++) cutPath += `Q${P(pts[j][0], pts[j][1])} ${P((pts[j][0] + pts[j + 1][0]) / 2, (pts[j][1] + pts[j + 1][1]) / 2)}`;
+        cutPath += `L${P(len, pts[m - 1][1])}L${P(len, depth)}Z`;
+      }
+      const la = g.globalAlpha;
+      g.globalAlpha *= glass ? 1 : 0.3;
+      g.shadowBlur = 0;
+      g.fill();
+      g.globalAlpha = la;
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => { g.beginPath(); g.arc(j * step + step / 2, depth - pk * depth - 2, 1.3, 0, Math.PI * 2); g.fill(); });
+    } else if (settings.visStyle === 2) {                                 // Dots: a column of dots for each slot
+      const d = Math.max(2, Math.min(bw, step * 0.9)), gap = Math.max(1.5, d * 0.45);
+      g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const dots = Math.max(1, Math.round(level(j) * depth / (d + gap)));
+        const x = j * step + step / 2;
+        for (let m = 0; m < dots; m++) {
+          const y = depth - d / 2 - m * (d + gap);
+          g.moveTo(x + d / 2, y);
+          g.arc(x, y, d / 2, 0, Math.PI * 2);
+          if (cut) { const [cx, cy] = P(x, y).split(' ').map(Number), r = (d / 2).toFixed(1); cutPath += `M${(cx - d / 2).toFixed(1)} ${cy}a${r} ${r} 0 1 0 ${d.toFixed(1)} 0a${r} ${r} 0 1 0 ${(-d).toFixed(1)} 0Z`; }
+        }
+      }
+      g.fill();
+      rim();
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => {                                              // the peak: one dot left on its row
+        const m = Math.max(0, Math.round(pk * depth / (d + gap)) - 1);
+        if (m < Math.max(1, Math.round(level(j) * depth / (d + gap)))) return;
+        g.beginPath(); g.arc(j * step + step / 2, depth - d / 2 - m * (d + gap), d / 2, 0, Math.PI * 2); g.fill();
+      });
+    } else {                                                              // Bars
+      g.beginPath();
+      for (let j = 0; j < n; j++) {
+        const h = Math.max(2, level(j) * depth), rad = bw / 2;
+        g.roundRect(j * step + (step - bw) / 2, depth - h, bw, h, [rad, rad, 0, 0]);
+        if (cut) {
+          const x0 = j * step + (step - bw) / 2, x1 = x0 + bw, top = depth - h, q = Math.min(rad, h);
+          cutPath += `M${P(x0, depth)}L${P(x0, top + q)}Q${P(x0, top)} ${P(x0 + q, top)}L${P(x1 - q, top)}Q${P(x1, top)} ${P(x1, top + q)}L${P(x1, depth)}Z`;
+        }
+      }
+      g.fill();
+      rim();
+      if (glass) g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      drawPeaks((j, pk) => {                                              // the peak: a short line over the bar
+        const y = depth - pk * depth - 3;
+        if (pk * depth < Math.max(2, level(j) * depth) + 1) return;
+        g.fillRect(j * step + (step - bw) / 2, Math.max(0, y), bw, 2);
+      });
+    }
+    if (cut) {
+      if (!visGlass.isConnected) document.body.append(visGlass);
+      const c = `path("${cutPath || 'M0 0'}")`;
+      if (visGlass.amPath !== c) { visGlass.amPath = c; visGlass.style.clipPath = c; }
+    } else if (visGlass.isConnected) { visGlass.remove(); visGlass.amPath = ''; }
+  };
+  // from syncSound (every tick) and when the setting changes
+  const syncVis = () => {
+    if (!settings.visualiser) { if (visRaf || visCanvas.isConnected) visStop(); return; }
+    const v = video();
+    if (!visRaf && visShowable() && soundSrc && v && !v.paused) visRaf = requestAnimationFrame(visFrame);
+  };
+
+  const visStyle = el('style', null, document.head);
+  visStyle.textContent = `
+    .am-vis { position: fixed; pointer-events: none; }
+    .am-vis-glass { position: fixed; pointer-events: none; background: rgb(40 40 40 / var(--am-bar-a, .28));
+      backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); -webkit-backdrop-filter: blur(var(--am-bar-blur, 28px)) saturate(200%); }
+  `;
   /* ---------- AI songs: mark, skip or hide songs by artists that publish AI-generated music ---------- */
   // Settings page "AI songs". A song is AI when its artist (a YouTube channel id, UC...) is:
   //   1. marked by you ("Mark artist as AI" / "Not AI" in the 3-dot menus; "Not AI" always wins), else
@@ -5092,9 +6014,10 @@
   // the chapters: the tiles on the first page. w / h: the tile's size in grid cells
   const TOUR_CHAPTERS = {
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
+    'Visualiser': { color: '#2d89ef', w: 1, h: 1, icon: 'M3 9h3v6H3zm5-5h3v16H8zm5 3h3v10h-3zm5 4h3v2h-3z' },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
-    'Speed': { color: '#00a300', w: 1, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
+    'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
     'AI songs': { color: '#da532c', w: 1, h: 1, icon: MI.ai[1] },
     'Zen': { color: '#2b2b30', w: 1, h: 1,
       icon: 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z' },
@@ -5197,6 +6120,27 @@
       set: { cat: 'Bar & menus', rows: ['Bar opacity', 'Bar blur', 'Bar size'] }, also: () => [bar] },
 
 
+    // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
+    { id: 'visualiser', since: '0.3.0', ch: 'Visualiser', title: 'Visualiser',
+      text: 'The music dances out of the bar. Pick a style.',
+      set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
+    { id: 'visualiser-color', since: '0.3.0', ch: 'Visualiser', title: 'Its colors',
+      text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+    { id: 'visualiser-flow', since: '0.3.0', ch: 'Visualiser', title: 'Colors on the move',
+      text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+    { id: 'visualiser-size', since: '0.3.0', ch: 'Visualiser', title: 'Its size',
+      text: 'How many bars, how wide, how tall, how see-through.',
+      set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+    { id: 'visualiser-feel', since: '0.3.0', ch: 'Visualiser', title: 'Its shape',
+      text: 'From the middle out, soft ends, a glow.',
+      set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+    { id: 'visualiser-motion', since: '0.3.0', ch: 'Visualiser', title: 'How it moves',
+      text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+
     { id: 'presets', basic: true, since: '0.1.0', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
@@ -5235,9 +6179,17 @@
       text: 'Look at it through frosted, reeded, tiled or wavy glass. Apply makes it your background.',
       target: () => tourGmPart('Glass'), also: tourGmApply },
 
-    { id: 'speed', since: '0.1.0', ch: 'Speed', title: 'Speed and pitch',
+    { id: 'sound', since: '0.3.0', ch: 'Sound', title: 'Shape the sound',
+      text: 'One pad: warm ↔ bright, mids up ↕ down.',
+      set: { cat: 'Sound', sub: 'Equalizer' },
+      try: { text: 'Drag the dot', done: () => !!settings.eqOn && !!(settings.eqX || settings.eqY) } },
+    { id: 'spatial', since: '0.3.0', ch: 'Sound', title: 'Spatial sound',
+      text: 'A wider sound with a little room. Best on headphones.',
+      set: { cat: 'Sound', sub: 'Spatial sound' },
+      try: { text: 'Turn it on', done: () => !!settings.spatialOn } },
+    { id: 'speed', since: '0.1.0', ch: 'Sound', title: 'Speed and pitch',
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
-      set: { cat: 'Bar & menus', rows: ['Speed', 'Keep pitch'] } },
+      set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
 
 
     { id: 'ai-songs', since: '0.1.0', ch: 'AI songs', title: 'AI songs',
@@ -6151,6 +7103,12 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.3.0', date: '2026-12-29', title: 'The visualiser, the equalizer and spatial sound', items: [
+      'Visualiser (off by default): the music as bars growing out of the player bar. Bars, Line, Dots or Matrix; white, the album\'s colors, a rainbow, your own gradient or glass; size, shape, peaks and motion',
+      'Sound: an equalizer as one tone pad, warm to bright and mids forward or back, and spatial sound that makes the stereo wider with a little room. Speed is on the same page now',
+      'All of it is r1ytm\'s, on Spotify\'s own sound. Shortcuts for all three, with no key until you set one',
+      'Fixed: Speed could take hold of a silent clip in the right panel instead of the song',
+    ] },
     { v: '0.2.4', date: '2026-12-29', title: 'Your profile is back in the top bar', items: [
       'The profile circle shows again, without the green ring around it. Both are switches in Misc > Top bar',
       'Fixed: an empty circle stayed behind when the profile was hidden',
@@ -6959,6 +7917,9 @@
     { id: 'autoHide', label: 'Auto-hide on / off', def: '', flip: 'autoHide', run: flipSetting('autoHide', 'Auto-hide') },
     { id: 'peek', label: 'Up-next peek on / off', def: '', flip: 'peek', run: flipSetting('peek', 'Up-next peek') },
     { id: 'refract', label: 'Refraction on / off', def: '', flip: 'refract', run: () => canRefract ? flipSetting('refract', 'Refraction')() : toast('Refraction needs Chrome, Edge or Brave') },
+    { id: 'eq', label: 'Equalizer on / off', def: '', flip: 'eqOn', run: flipSetting('eqOn', 'Equalizer', () => applySound()) },
+    { id: 'spatial', label: 'Spatial sound on / off', def: '', flip: 'spatialOn', run: flipSetting('spatialOn', 'Spatial sound', () => applySound()) },
+    { id: 'visualiser', label: 'Visualiser on / off', def: '', flip: 'visualiser', run: flipSetting('visualiser', 'Visualiser', () => { applySound(); syncVis(); }) },
     { id: 'aiMode', label: 'AI songs: next mode (off, mark, skip, hide)', def: '', run: () => {
       settings.aiMode = (settings.aiMode + 1) % 4; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists();
       toast('AI songs: ' + ['off', 'mark', 'skip', 'hide'][settings.aiMode]); } },
@@ -7383,6 +8344,7 @@
     ui.toggle(aCard, 'Art circle', () => settings.artCircle, v => { settings.artCircle = v; saveSettings(); syncCircle(acSrc); });
     ui.toggle(aCard, 'Ripple covers between songs', () => settings.coverMelt, v => { settings.coverMelt = v; saveSettings(); });
     ui.toggle(aCard, 'Water ripple (instead of soft circles)', () => settings.coverWater, v => { settings.coverWater = v; saveSettings(); });
+    ui.toggle(aCard, 'Blend visualiser colors between songs', () => settings.visBlend, v => { settings.visBlend = v; saveSettings(); });
     // animations (helpers.js: motionK, dur(), motionCss(); applySettings sets them). The speed is dimmed while they are off
     el('div', 'am-set-subhead', p).textContent = 'Animations';
     const mCard = el('div', 'am-set-card', p);
@@ -7599,6 +8561,7 @@
 
   const loopTick = () => {
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
+    perfPart('syncSound', syncSound);                                        // equalizer, spatial, visualiser (audio.js)
     perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -7640,9 +8603,9 @@
   window.amOff = () => {
     changelogOff();
     tourOff(); clearInterval(timer); loopOff = true; cancelAnimationFrame(kickRaf);
-    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); lyricsOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
+    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); lyricsOff(); visStop(); soundOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
     for (const n of [bar, ppEl, toastEl, peekEl, fly, shade, edge, rope, shareStyle, peekStyle, ahStyle, keyStyle, themeStyle, styleEl,
-      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
+      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, soundStyle, visStyle, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     if (fileFace) document.fonts.delete(fileFace);

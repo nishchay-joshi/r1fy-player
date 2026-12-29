@@ -6,6 +6,12 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.3.0', date: '2026-12-29', title: 'The visualiser, the equalizer and spatial sound', items: [
+      'Visualiser (off by default): the music as bars growing out of the player bar. Bars, Line, Dots or Matrix; white, the album\'s colors, a rainbow, your own gradient or glass; size, shape, peaks and motion',
+      'Sound: an equalizer as one tone pad, warm to bright and mids forward or back, and spatial sound that makes the stereo wider with a little room. Speed is on the same page now',
+      'All of it is r1ytm\'s, on Spotify\'s own sound. Shortcuts for all three, with no key until you set one',
+      'Fixed: Speed could take hold of a silent clip in the right panel instead of the song',
+    ] },
     { v: '0.2.4', date: '2026-12-29', title: 'Your profile is back in the top bar', items: [
       'The profile circle shows again, without the green ring around it. Both are switches in Misc > Top bar',
       'Fixed: an empty circle stayed behind when the profile was hidden',

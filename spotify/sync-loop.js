@@ -168,6 +168,7 @@
 
   const loopTick = () => {
     perfPart('syncSpeed', syncSpeed);                                          // also in zen: the speed stays what it is set to
+    perfPart('syncSound', syncSound);                                        // equalizer, spatial, visualiser (audio.js)
     perfPart('syncAi', syncAi);                                              // AI songs (ai.js)
     if (zenEl) return;                                    // zen covers everything: nothing here is visible, save the work
     if (document.hidden) return;                          // a background tab: nothing shows; a full tick on return (below)
@@ -209,9 +210,9 @@
   window.amOff = () => {
     changelogOff();
     tourOff(); clearInterval(timer); loopOff = true; cancelAnimationFrame(kickRaf);
-    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); lyricsOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
+    closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); lyricsOff(); visStop(); soundOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
     for (const n of [bar, ppEl, toastEl, peekEl, fly, shade, edge, rope, shareStyle, peekStyle, ahStyle, keyStyle, themeStyle, styleEl,
-      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
+      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, soundStyle, visStyle, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     if (fileFace) document.fonts.delete(fileFace);

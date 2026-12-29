@@ -52,6 +52,64 @@
     { key: 'aiListMusic', min: 0, max: 1, def: 1, change: () => { aiScanAll(); aiLoadLists(); } },
     { key: 'aiListAis', min: 0, max: 1, def: 0, change: () => { aiScanAll(); aiLoadLists(); } },
     // playback speed (syncSpeed below). Kept in % so the steps stay whole numbers; shown as 1.25×
+    // audio.js: the equalizer's pad and spatial sound, shown on the Sound page (no group here). change: import / reset
+    { key: 'eqOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'eqX', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqY', min: -5, max: 5, def: 0, change: () => applySound() },
+    { key: 'eqFocus', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialOn', min: 0, max: 1, def: 0, change: () => applySound() },
+    { key: 'spatialWidth', min: 0, max: 100, def: 50, change: () => applySound() },
+    { key: 'spatialRoom', min: 0, max: 100, def: 20, change: () => applySound() },
+    { key: 'visBlend', min: 0, max: 1, def: 1 },
+    // visualiser.js: its own section; its look changes at once (visRedo)
+    { group: 'Visualiser', key: 'visualiser', type: 'toggle', label: 'Visualiser', min: 0, max: 1, def: 0,
+      change: () => { applySound(); syncVis(); } },
+    { group: 'Visualiser', key: 'visPlayerOnly', type: 'toggle', label: 'Only on the player page', min: 0, max: 1, def: 0,
+      dep: 'visualiser', change: () => syncVis() },
+    { group: 'Visualiser', key: 'visStyle', type: 'choice', label: 'Style',
+      options: [['Bars', 0], ['Line', 1], ['Dots', 2], ['Matrix', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Visualiser', key: 'visColor', type: 'choice', label: 'Color',
+      options: [['White', 0], ['Album', 1], ['Rainbow', 2], ['Gradient', 6], ['Custom', 4], ['Glass', 5]], min: 0, max: 6, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visCustom', type: 'color', label: 'Custom color', min: 0, max: 0xffffff, def: 0x22e06b,
+      dep: () => !!settings.visualiser && settings.visColor === 4 },
+    // Gradient: 2 to 8 colors (visGradN), kept as visG0..visG7 (the 'colors' row shows the first visGradN of them)
+    { group: 'Visualiser', key: 'visGradN', type: 'colors', label: 'Gradient colors', min: 2, max: 8, def: 3,
+      keys: ['visG0', 'visG1', 'visG2', 'visG3', 'visG4', 'visG5', 'visG6', 'visG7'],
+      dep: () => !!settings.visualiser && settings.visColor === 6, change: () => visRedo() },
+    ...[0xfa2d48, 0xff9f0a, 0x5e5ce6, 0x30d158, 0x64d2ff, 0xbf5af2, 0xffd60a, 0xffffff].map((def, i) =>
+      ({ key: 'visG' + i, min: 0, max: 0xffffff, def })),
+    { group: 'Visualiser', key: 'visArtN', label: 'Album colors', min: 1, max: 5, step: 1, def: 3, unit: '',
+      dep: () => !!settings.visualiser && settings.visColor === 1, change: () => visRedo() },
+    { group: 'Visualiser', key: 'visGradDir', type: 'choice', label: 'Gradient direction',
+      options: [['Horizontal', 0], ['Vertical', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Visualiser', key: 'visFlowMode', type: 'choice', label: 'Flow',
+      options: [['Steady', 0], ['Wave', 1]], min: 0, max: 1, def: 0, dep: () => visGradOn(), change: () => visRedo() },
+    { group: 'Visualiser', key: 'visFlow', label: 'Flow speed', min: 0, max: 10, step: 0.5, def: 3, unit: '',
+      fmt: v => +v ? (+v).toFixed(1) : 'Still', dep: () => visGradOn() },
+    { group: 'Visualiser', key: 'visBars', label: 'Count', min: 8, max: 160, step: 4, def: 64, unit: '', dep: 'visualiser' },
+    // its most follows Count (lim): wider than a slot, the bars would overlap
+    { group: 'Visualiser', key: 'visWidth', label: 'Width', min: 1, max: 40, step: 1, def: 10, unit: 'px',
+      lim: () => visWidthMax(), dep: () => !!settings.visualiser && settings.visStyle !== 1 },
+    { group: 'Visualiser', key: 'visHeight', label: 'Height', min: 20, max: 120, step: 2, def: 80, unit: 'px', dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visOpacity', label: 'Opacity', min: 15, max: 100, step: 5, def: 100, unit: '%',
+      dep: () => !!settings.visualiser && settings.visColor !== 5 },
+    { group: 'Visualiser', key: 'visMirror', type: 'toggle', label: 'From the middle', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visPin', type: 'toggle', label: 'Pin the ends', min: 0, max: 1, def: 1, dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visGlow', type: 'toggle', label: 'Glow', min: 0, max: 1, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visSmooth', label: 'Smoothing', min: 0, max: 100, step: 5, def: 80, unit: '%', dep: 'visualiser' },
+    { group: 'Visualiser', key: 'visShape', type: 'choice', label: 'Shape',
+      options: [['None', 0], ['Monstercat', 1], ['Waves', 2]], min: 0, max: 2, def: 0, dep: 'visualiser',
+      change: () => visRedo() },
+    { group: 'Visualiser', key: 'visPeaks', type: 'choice', label: 'Peaks',
+      options: [['Off', 0], ['Fall', 1], ['Fade', 2], ['Bounce', 3]], min: 0, max: 3, def: 0, dep: 'visualiser', change: () => visRedo() },
+    { group: 'Visualiser', key: 'visGravity', label: 'Peak gravity', min: 1, max: 10, step: 0.2, def: 3.8, unit: '',
+      fmt: v => (+v).toFixed(1), dep: () => !!settings.visualiser && (settings.visPeaks === 1 || settings.visPeaks === 3) },
+    { group: 'Visualiser', key: 'visFps', type: 'choice', label: 'Frame rate',
+      options: [['30', 30], ['60', 60], ['120', 120], ['Screen', 0]], min: 0, max: 120, def: 60, dep: 'visualiser' },
     { group: 'Sound', sub: 'Speed', key: 'speed', label: 'Speed', min: 50, max: 200, step: 1, def: 100, unit: '%',
       fmt: v => fmtSpeed(v / 100) },
     { group: 'Sound', sub: 'Speed', key: 'keepPitch', type: 'toggle', label: 'Keep pitch', min: 0, max: 1, def: 1 },
@@ -123,7 +181,7 @@
   // A row's group is its category (a page in the Modern layout); sub splits a category into cards with a small
   // heading. Rows are gathered by group and sub wherever they are in the list, so order only matters inside a card.
   const LATE_GROUPS = ['Lyrics', 'Zen', 'Misc'];
-  const OWN_GROUPS = ['Sound'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
+  const OWN_GROUPS = ['Sound', 'Visualiser'];        // pages built by their own files; their rows from here go inside them        // these groups go at the end of the panel, after the look groups
   /* refraction ("liquid glass"): an SVG displacement filter in the bar's backdrop-filter. The map is drawn for the bar's
      exact size and rounded shape: near the edge every pixel samples the background a little further inside, so it
      bends like the rim of a glass pane. Only Chromium supports url() filters in backdrop-filter; elsewhere the toggle is off. */
@@ -534,10 +592,12 @@
     });
     const showSeg = () => segBtns.forEach(([b, m]) => b.classList.toggle('am-on', layoutNow === m));
     showSeg();
-    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed and the prompts
+    buildSoundSettings(p);                         // Sound: equalizer, spatial (audio.js)
+    addGroups(SETTINGS.filter(s => s.group === 'Sound'), true);    // then speed
     buildAiSettings(p);                            // AI songs (ai.js)
     buildThemeSettings(p);                         // Look: presets, art, animations (themes.js)
     const lookRefresh = buildLookSettings(p);      // Font + Background groups
+    addGroups(SETTINGS.filter(s => s.group === 'Visualiser'));     // visualiser.js
     const keysRefresh = buildKeySettings(p);       // Shortcuts (keys.js)
     addGroups(SETTINGS.filter(s => LATE_GROUPS.includes(s.group)));
     showDeps();

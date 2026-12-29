@@ -61,6 +61,9 @@
     { id: 'autoHide', label: 'Auto-hide on / off', def: '', flip: 'autoHide', run: flipSetting('autoHide', 'Auto-hide') },
     { id: 'peek', label: 'Up-next peek on / off', def: '', flip: 'peek', run: flipSetting('peek', 'Up-next peek') },
     { id: 'refract', label: 'Refraction on / off', def: '', flip: 'refract', run: () => canRefract ? flipSetting('refract', 'Refraction')() : toast('Refraction needs Chrome, Edge or Brave') },
+    { id: 'eq', label: 'Equalizer on / off', def: '', flip: 'eqOn', run: flipSetting('eqOn', 'Equalizer', () => applySound()) },
+    { id: 'spatial', label: 'Spatial sound on / off', def: '', flip: 'spatialOn', run: flipSetting('spatialOn', 'Spatial sound', () => applySound()) },
+    { id: 'visualiser', label: 'Visualiser on / off', def: '', flip: 'visualiser', run: flipSetting('visualiser', 'Visualiser', () => { applySound(); syncVis(); }) },
     { id: 'aiMode', label: 'AI songs: next mode (off, mark, skip, hide)', def: '', run: () => {
       settings.aiMode = (settings.aiMode + 1) % 4; saveSettings(); aiNowKey = ''; aiScanAll(); aiLoadLists();
       toast('AI songs: ' + ['off', 'mark', 'skip', 'hide'][settings.aiMode]); } },

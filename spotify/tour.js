@@ -83,9 +83,10 @@
   // the chapters: the tiles on the first page. w / h: the tile's size in grid cells
   const TOUR_CHAPTERS = {
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
+    'Visualiser': { color: '#2d89ef', w: 1, h: 1, icon: 'M3 9h3v6H3zm5-5h3v16H8zm5 3h3v10h-3zm5 4h3v2h-3z' },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
-    'Speed': { color: '#00a300', w: 1, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
+    'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
     'AI songs': { color: '#da532c', w: 1, h: 1, icon: MI.ai[1] },
     'Zen': { color: '#2b2b30', w: 1, h: 1,
       icon: 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z' },
@@ -188,6 +189,27 @@
       set: { cat: 'Bar & menus', rows: ['Bar opacity', 'Bar blur', 'Bar size'] }, also: () => [bar] },
 
 
+    // the visualiser in parts of a few rows each, side by side in the settings: each part fits on screen
+    { id: 'visualiser', since: '0.3.0', ch: 'Visualiser', title: 'Visualiser',
+      text: 'The music dances out of the bar. Pick a style.',
+      set: { cat: 'Visualiser', rows: ['Visualiser', 'Only on the player page', 'Style'] }, also: () => [bar],
+      try: { text: 'Turn it on', done: () => !!settings.visualiser } },
+    { id: 'visualiser-color', since: '0.3.0', ch: 'Visualiser', title: 'Its colors',
+      text: "White, the cover's colors, a rainbow, your own gradient or glass.",
+      set: { cat: 'Visualiser', rows: ['Color', 'Custom color', 'Gradient colors', 'Album colors'] }, also: () => [bar] },
+    { id: 'visualiser-flow', since: '0.3.0', ch: 'Visualiser', title: 'Colors on the move',
+      text: 'A gradient can flow along the bars or up them. Wave sends a ripple out from every jump.',
+      set: { cat: 'Visualiser', rows: ['Gradient direction', 'Flow', 'Flow speed'] }, also: () => [bar] },
+    { id: 'visualiser-size', since: '0.3.0', ch: 'Visualiser', title: 'Its size',
+      text: 'How many bars, how wide, how tall, how see-through.',
+      set: { cat: 'Visualiser', rows: ['Count', 'Width', 'Height', 'Opacity'] }, also: () => [bar] },
+    { id: 'visualiser-feel', since: '0.3.0', ch: 'Visualiser', title: 'Its shape',
+      text: 'From the middle out, soft ends, a glow.',
+      set: { cat: 'Visualiser', rows: ['From the middle', 'Pin the ends', 'Glow'] }, also: () => [bar] },
+    { id: 'visualiser-motion', since: '0.3.0', ch: 'Visualiser', title: 'How it moves',
+      text: "cava's smooth motion, Monstercat hills, and peaks that fall, fade or bounce.",
+      set: { cat: 'Visualiser', rows: ['Smoothing', 'Shape', 'Peaks', 'Peak gravity', 'Frame rate'] }, also: () => [bar] },
+
     { id: 'presets', basic: true, since: '0.1.0', ch: 'Look', title: 'One-click looks',
       text: 'Try one. You can always come back.',
       set: { cat: 'Look', sub: 'Presets' }, also: () => [bar] },
@@ -226,9 +248,17 @@
       text: 'Look at it through frosted, reeded, tiled or wavy glass. Apply makes it your background.',
       target: () => tourGmPart('Glass'), also: tourGmApply },
 
-    { id: 'speed', since: '0.1.0', ch: 'Speed', title: 'Speed and pitch',
+    { id: 'sound', since: '0.3.0', ch: 'Sound', title: 'Shape the sound',
+      text: 'One pad: warm ↔ bright, mids up ↕ down.',
+      set: { cat: 'Sound', sub: 'Equalizer' },
+      try: { text: 'Drag the dot', done: () => !!settings.eqOn && !!(settings.eqX || settings.eqY) } },
+    { id: 'spatial', since: '0.3.0', ch: 'Sound', title: 'Spatial sound',
+      text: 'A wider sound with a little room. Best on headphones.',
+      set: { cat: 'Sound', sub: 'Spatial sound' },
+      try: { text: 'Turn it on', done: () => !!settings.spatialOn } },
+    { id: 'speed', since: '0.1.0', ch: 'Sound', title: 'Speed and pitch',
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
-      set: { cat: 'Bar & menus', rows: ['Speed', 'Keep pitch'] } },
+      set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
 
 
     { id: 'ai-songs', since: '0.1.0', ch: 'AI songs', title: 'AI songs',

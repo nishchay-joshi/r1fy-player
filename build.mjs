@@ -75,6 +75,8 @@ const SPOTIFY_SECTIONS = [
   'title-links',     // clickable title / artists / album
   'settings-panel',  // "r1fy" button -> settings panel
   'cover-melt',      // the old cover melts into the new one
+  'audio',           // equalizer (tone pad) + spatial sound, on Spotify's media element
+  'visualiser',      // the music as bars growing out of the player bar
   'ai',              // AI songs: mark, skip or hide songs by AI artists
   'look',            // custom font + custom background
   'gradient-maker',  // gradient maker
@@ -95,7 +97,7 @@ const SPOTIFY_SECTIONS = [
   'sync-loop',       // the interval that keeps everything in sync + teardown
 ];
 // r1fy's own version, for its "What's new" and tour (spotify/changelog.js)
-const SPOTIFY_VERSION = '0.2.4';
+const SPOTIFY_VERSION = '0.3.0';
 
 // the version (from the manifest) goes into the script as VERSION, for the "What's new" popup (src/changelog.js)
 // version_name (optional): what people see, e.g. 2.0-pre for a pre-release; the version stays numbers only
