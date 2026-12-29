@@ -1,120 +1,60 @@
-# r1ytm: Cool Modernized YouTube Music I guess
+# r1fy: Spotify, but make it nice
 
-**Now more than just** A floating, Apple Music style control bar for YouTube Music. Unofficial, and not affiliated with Google LLC or Apple Inc.
+A floating, Apple Music style player bar for the [Spotify web player](https://open.spotify.com/), with a visualiser, big lyrics and a page that takes its colors from the album you're playing.
+
+Built on **[r1ytm](https://github.com/R1ftzy/r1ytm-player) by [R1ftzy](https://github.com/R1ftzy)**, who made all of this for YouTube Music first. The same extension still runs his original there, so you get both.
 
 <p align="center">
-  <img src="docs/custom-background.png" alt="Player page with a custom background image" width="77.2%">
-  <img src="docs/menu.png" alt="The more menu: quick actions on top, grouped items below" width="21.8%">
-  <br><b>Custom background</b> behind the whole app &nbsp;·&nbsp; <b>Menu</b>: one popup for every 3-dot menu
+  <img src="docs/spotify-visualiser.png" alt="An album page in Spotify in dark green and blue, with the floating player bar and the visualiser as a line growing out of it" width="99%">
+  <br><b>The bar and the visualiser</b>, on a page colored by a theme
 </p>
 
 <p align="center">
-  <img src="docs/settings.png" alt="The r1ytm settings panel: transparency, glass, size, font and background" width="20.2%">
-  <img src="docs/gradient-maker.png" alt="Gradient maker: paint glowing strokes that blend into a gradient" width="78.8%">
-  <br><b>Settings</b>: glass, size, font and background &nbsp;·&nbsp; <b>Gradient maker</b>: paint light, then add effects
+  <img src="docs/spotify-lyrics.png" alt="The lyrics page: the line being sung is large and bright, the others are faded and blurred" width="99%">
+  <br><b>Lyrics</b>: the line being sung lights up, the rest fades
 </p>
 
-<p align="center">
-  <img src="docs/bar.png" alt="The floating bar with the easy progress bar: thicker with a knob while you point at it" width="99%">
-  <br><b>The bar</b>: Usable ahh progress bar (on hover).
-</p>
-
-<p align="center">
-  <img src="docs/zen.png" alt="Zen mode: a black title-card screen with a greeting, the song title, album, artist and a few controls" width="99%">
-  <br><b>Zen mode</b>: You can (not) stay focused.
-</p>
-
-Runs only on `https://music.youtube.com/*`, and on `https://open.spotify.com/*` as [r1fy](#spotify-r1fy). Needs no permissions. Works in Chrome (and Edge/Brave) and Firefox 140+.
+Works in Chrome, Edge and Brave (111+). Firefox (140+) should work too, but hasn't been tested on Spotify. Needs no extra permissions. Unofficial, and not affiliated with Spotify, Google or Apple.
 
 ## Features
 
-- A floating bar replaces YouTube Music's player bar, with playback, like, volume, lyrics and queue. Click it to open the player.
-- Every 3-dot menu and right-click opens in one cleaner popup.
-- You can change how see-through and blurred the bar and menus are, and turn on refraction in Chrome-based browsers.
-- You can use any font from your device, from Google Fonts or from a font file.
-- You can set your own background: a color, an image or GIF, or a gradient you make yourself!
-- The gradient maker lets you paint with soft glowing brushes and add effects like grain, bloom and glass.
-- Zen mode locks the music for a time you pick (or no limit): a black title-card screen with only play / pause, next, a sleep timer and a close button that unlocks when the time is up.
-- With [Better Lyrics](https://github.com/better-lyrics/better-lyrics) installed, zen mode can show the line being sung (or two lines), at the bottom or under the title, with a hard cut or a smooth slide.
-- You can set up zen mode in the settings: the layout, the fonts, which parts show, and what each line ends with.
-- The settings come in two layouts: Modern (categories on the side) or Legacy (one long list).
+- **The bar**: playback, like, volume, lyrics and queue, at the bottom, top, left or right. Glass, size and layout are up to you.
+- **Visualiser**: bars, a line, dots or Matrix, moving to the real sound. White, album colors, a rainbow, your own gradient or glass.
+- **Lyrics**: Spotify's own, in large lines. Click a line to jump to it.
+- **Looks**: the whole page in the album's colors, one-click themes, any font, your own picture or GIF, or a gradient you paint yourself.
+- **Sound**: an equalizer you control with one dot, spatial sound, and speed from 0.5× to 2×.
+- **Player page**: click the cover for a full-page view, with a spinning vinyl if you like.
+- **Zen mode**: a black screen with just the song, locked for as long as you choose.
+- **AI songs**: mark, skip or hide songs by known AI artists (list from [spotify-ai-blocker](https://github.com/CennoxX/spotify-ai-blocker)).
+- **Small things**: a cleaner top bar, a Ctrl+K command palette, shortcuts, auto-hide, share links and settings backup.
 
-It is best used together with [Better Lyrics](https://github.com/better-lyrics/better-lyrics) for YouTube Music.
+The visualiser, equalizer and spatial sound are off until you turn them on. Settings and zen mode are the two round buttons next to Spotify's Home button.
 
-You find all the settings under **r1ytm** in the YouTube Music sidebar.
+### On YouTube Music
 
-## Spotify (r1fy)
-
-The same extension also puts the bar on the [Spotify web player](https://open.spotify.com/). It is a port with its own code, called r1fy, by [nishchay-joshi](https://github.com/nishchay-joshi).
-
-> **r1fy is an early version.** The look has been checked on the real page, but the parts that need a signed-in account (like, the 3-dot menu, lyrics, queue) mostly on a mock-up.
-
-- The whole page takes its colors from the cover of the song (or your own background), with the library and the page as glass.
-- The lyrics page has large lines over the album's colors, with the line being sung lit up and the cover beside it.
-- It has the bar in every position, a player page with vinyl and the art circle, the 3-dot menu with speed, share links, themes, fonts, backgrounds, the gradient maker, zen mode, AI songs, shortcuts, auto-hide, the up-next peek and the tour.
-- The visualiser, the equalizer and spatial sound work on Spotify's own sound. It doesn't have crossfade, and zen mode has no lyrics, since those come from Better Lyrics.
-- The settings and zen mode are two round buttons next to Spotify's Home button. Each site keeps its own settings.
-- The AI artist list comes from [spotify-ai-blocker](https://github.com/CennoxX/spotify-ai-blocker).
-
-If a button does nothing, run `amDebug()` in the browser console: it shows which of Spotify's controls the bar found, as text you can put in a bug report. `amOff()` removes the bar until you reload.
+Open [music.youtube.com](https://music.youtube.com/) and you get R1ftzy's r1ytm, unchanged, crossfade included. Each site keeps its own settings. If YouTube Music is all you need, get it from [his repo](https://github.com/R1ftzy/r1ytm-player).
 
 ## Install
 
-### Firefox (extension)
-
-Install it from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/r1ytm/) and click **Add to Firefox**. Needs Firefox 140 or newer (also works on Firefox for Android 142+).
-
-### Developer mode (Chrome, Edge, Brave, or Firefox)
-
-Get the code (`git clone` or **Code > Download ZIP** on GitHub). The `extension` folder loads as it is.
-
-**Chrome / Edge / Brave** (version 111 or newer):
-
-1. Open `chrome://extensions` (Edge: `edge://extensions`).
-2. Turn on **Developer mode**.
+1. Download this repo (**Code > Download ZIP**) and unzip it, or `git clone` it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the `extension` folder.
+4. Open Spotify and play something. The extension is listed as **r1ytm**.
 
-**Firefox** (version 140 or newer):
+**Firefox**: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `extension/manifest.json`. Firefox removes it when it closes.
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on** and pick `extension/manifest.json`.
-3. Firefox removes a temporary add-on when it closes, so repeat this after each restart. For a permanent install, use the Firefox Add-ons link above.
+Already have r1ytm installed? Turn that one off, or YouTube Music gets two bars.
 
-After you update the code, click **Reload** on the extension.
+## Something not working?
 
-### Userscript (Any browser)
-
-1. Install [Tampermonkey](https://www.tampermonkey.net/) (or Violentmonkey).
-2. Open **[r1ytm.user.js](https://raw.githubusercontent.com/R1ftzy/r1ytm-player/main/r1ytm.user.js)**. Tampermonkey shows its install page: click **Install**.
-
-Tampermonkey checks that link for updates, so new versions arrive on their own. You can also read the code first: [r1ytm.user.js](r1ytm.user.js).
-
-For Spotify, make a new script in Tampermonkey and paste in [r1fy.user.js](r1fy.user.js). Playback speed may not work there: only the extension is sure to start before Spotify's player.
+Use the desktop site: Spotify's mobile page isn't supported. If a button does nothing, run `amDebug()` in the browser console (F12): it lists which of Spotify's controls the bar found and which are missing. `amOff()` removes the bar until you reload.
 
 ## Editing the code
 
-The source is in `src/` (YouTube Music) and `spotify/` (Spotify), one file per part of the script. Do not edit `r1ytm.user.js`, `r1fy.user.js` or the scripts in `extension/`: they are generated.
+`spotify/` is r1fy and `src/` is r1ytm. Edit those, then run `node build.mjs` (Node.js, no packages) to rebuild the scripts in `extension/`. A new file also has to be added to its list in `build.mjs`.
 
-1. Edit the files in `src/` or `spotify/`.
-2. Run `node build.mjs` (needs Node.js, no packages). It joins the `src/` files into `extension/content.js` and `r1ytm.user.js`, and the `spotify/` files into `extension/spotify.js` and `r1fy.user.js`.
-3. Run `node build.mjs --check` to make sure nothing is out of date before a commit.
+## Credits
 
-The files of each folder are joined in the order listed in `build.mjs` and share one scope, so a new file must be added to its list there (`SECTIONS` or `SPOTIFY_SECTIONS`).
+The bar, the settings, the themes, the gradient maker, zen mode, the visualiser and most of the ideas here are [R1ftzy](https://github.com/R1ftzy)'s work. r1fy is the Spotify port by [nishchay-joshi](https://github.com/nishchay-joshi). If you like it, go star [r1ytm](https://github.com/R1ftzy/r1ytm-player).
 
-## Sign and install your own build (Firefox)
-
-Release Firefox only installs signed add-ons. To sign your own copy:
-
-1. Create API keys at [addons.mozilla.org/developers/addon/api/key](https://addons.mozilla.org/en-US/developers/addon/api/key/) (needs a free Firefox account).
-2. Sign it as an unlisted add-on (needs Node.js):
-
-   ```bash
-   npx web-ext sign --channel=unlisted \
-     --source-dir extension \
-     --api-key=<JWT issuer> --api-secret=<JWT secret>
-   ```
-
-3. Take the signed `.xpi` from `web-ext-artifacts/`.
-4. Install it: drag the `.xpi` into Firefox, or open `about:addons`, click the gear, choose **Install Add-on From File** and pick the file.
-
-Each signing needs a new `version` in `extension/manifest.json`. AMO rejects a version it has already seen.
+[MIT](LICENSE), Copyright (c) 2026 R1ftzy.
