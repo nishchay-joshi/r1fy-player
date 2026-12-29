@@ -87,7 +87,7 @@
         const PW = 1024, PH = Math.max(1, Math.round(PW * innerHeight / innerWidth));
         try { await saveGradientBg(paintGrad(pr.grad, PW, PH), gradOf(pr.grad)); }
         catch (e) { console.warn('[am-bar] preset gradient failed', e); }
-      } else { look.bg = 'default'; saveLook(); applyBg(); }
+      } else { look.bg = 'album'; saveLook(); applyBg(); }
     } else {
       const lk = Object.assign({}, pr.look);
       if (!('fontScope' in lk)) lk.fontScope = look.fontScope;

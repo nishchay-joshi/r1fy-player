@@ -47,14 +47,15 @@ You find all the settings under **r1ytm** in the YouTube Music sidebar.
 
 The same extension also puts the bar on the [Spotify web player](https://open.spotify.com/). It is a port with its own code, called r1fy, by [nishchay-joshi](https://github.com/nishchay-joshi).
 
-> **r1fy 0.1.0 is an early version.** It has been tested on a mock-up of the Spotify page, not yet on a signed-in account.
+> **r1fy is an early version.** The look has been checked on the real page, but the parts that need a signed-in account (like, the 3-dot menu, lyrics, queue) mostly on a mock-up.
 
+- The whole page takes its colors from the cover of the song (or your own background), with the library and the page as glass.
 - It has the bar in every position, a player page with vinyl and the art circle, the 3-dot menu with speed, share links, themes, fonts, backgrounds, the gradient maker, zen mode, AI songs, shortcuts, auto-hide, the up-next peek and the tour.
 - It doesn't have the equalizer, spatial sound, the visualiser or crossfade: they need the raw audio, and Spotify's is copy-protected (DRM), so a page script most likely can't get it. Zen mode has no lyrics, since those come from Better Lyrics.
 - The settings and zen mode are two round buttons next to Spotify's Home button. Each site keeps its own settings.
 - The AI artist list comes from [spotify-ai-blocker](https://github.com/CennoxX/spotify-ai-blocker).
 
-If a button does nothing, run `amDebug()` in the browser console: it shows which of Spotify's controls the bar found. `amOff()` removes the bar until you reload.
+If a button does nothing, run `amDebug()` in the browser console: it shows which of Spotify's controls the bar found, as text you can put in a bug report. `amOff()` removes the bar until you reload.
 
 ## Install
 

@@ -32,21 +32,38 @@
   /* Spotify's menu for the playing song (right-click on it in Spotify's bar), used invisibly to run the actions */
   const spMenu = () => $('#context-menu [role="menu"], [data-tippy-root] [role="menu"]');
   const spMenuItem = re => [...(spMenu() ? spMenu().querySelectorAll('[role="menuitem"]') : [])].find(n => re.test(n.textContent.trim()));
+  const spMenuShut = () => { for (const n of [document.activeElement, document.body]) if (n) n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); };
+  // opened on the song's title, else its cover or an artist: the first one that brings up a menu
+  const openSpMenu = async w => {
+    const at = moreBtn.getBoundingClientRect();
+    const tries = [spTitleLink(), $('[data-testid="context-item-info-title"]', w), $('img', w), ...spArtistLinks().slice(0, 1), w.firstElementChild, w];
+    for (const n of new Set(tries.filter(Boolean))) {
+      n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, button: 2, buttons: 2,
+        clientX: Math.max(8, at.left - 220), clientY: at.top }));
+      const t0 = performance.now();
+      while (!spMenu() && performance.now() - t0 < 500) await nextFrame();
+      if (spMenu()) return true;
+    }
+    return false;
+  };
+  const hoverOver = n => {
+    for (const t of ['pointerover', 'pointerenter', 'pointermove']) n.dispatchEvent(new PointerEvent(t, { bubbles: true, view: window }));
+    for (const t of ['mouseover', 'mouseenter', 'mousemove']) n.dispatchEvent(new MouseEvent(t, { bubbles: true, view: window }));
+  };
   const runSpItem = async (re, label) => {
     const w = spWidget();
     if (!w) { toast('Nothing is playing'); return; }
     html.classList.add('am-menu-proxy');
+    let left = false;                      // Spotify's menu stays on screen (a list to pick from)
     try {
-      const r = w.getBoundingClientRect();
-      (spTitleLink() || w).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.top }));
+      if (!await openSpMenu(w)) { toast("Could not open Spotify's menu"); return; }
+      let hit = null;
       const t0 = performance.now();
-      while (!spMenu() && performance.now() - t0 < 1500) await nextFrame();
-      const hit = spMenuItem(re);
-      if (!hit) { toast('Spotify has no "' + label + '" here'); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
-      hit.click();
-      // "Add to playlist" opens a submenu: leave it on screen for the pick
-      if (hit.getAttribute('aria-haspopup')) { html.classList.remove('am-menu-proxy'); hit.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); }
-    } finally { setTimeout(() => html.classList.remove('am-menu-proxy'), 200); }
+      while (!(hit = spMenuItem(re)) && performance.now() - t0 < 600) await nextFrame();      // some items come a moment later
+      if (!hit) { toast('Spotify has no "' + label + '" for this song'); spMenuShut(); return; }
+      if (hit.hasAttribute('aria-expanded') || hit.hasAttribute('aria-haspopup')) { left = true; html.classList.remove('am-menu-proxy'); hoverOver(hit); }
+      else hit.click();
+    } finally { if (!left) setTimeout(() => html.classList.remove('am-menu-proxy'), 250); }
   };
 
   // byline link indices: the album, and the first link that isn't the album (the artist)

@@ -175,6 +175,7 @@
     // panel stays smooth. The bar keeps updating, it is the live preview for the bar settings.
     const busy = !!setEl;
     if (!busy) perfPart('hideBase', hideBase);
+    syncAlbumBg();
     if (tick++ % 4 === 0 && !busy) { perfPart('syncGuideEntry', syncGuideEntry); }
     if (!busy && (performance.now() < scanUntil ? tick % 2 === 0 : tick % 8 === 2)) perfPart('sweepBg', sweepBg);
     perfPart('watchScan', watchScan);

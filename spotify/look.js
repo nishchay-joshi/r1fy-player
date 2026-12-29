@@ -29,7 +29,7 @@
   })();
 
   const LOOK_DEF = { font: 'default', fontName: '', fontFile: '', fontScope: 'all',
-    bg: 'default', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
+    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
     dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 };
   const look = (() => {
     let s = {};
@@ -128,17 +128,20 @@
      The picture covers the window plus twice the blur on each side (as the CSS version did), so the blur doesn't
      darken the edges. Drawn at the screen's pixels when sharp, at 1x or half size when blurred (the blur hides it). */
   const BG_KEEP = 4, BG_DRAW_GAP_MS = 120;
+  // Album: the cover of the song, blurred until only its colors are left
+  const ALBUM_BLUR = 90;
+  const bgBlurNow = () => look.bg === 'color' ? 0 : look.bg === 'album' ? ALBUM_BLUR : blurFor(curPage);
   const canBgCanvas = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch { return false; } })();
   let bgPic = null, bgSize = '', bgShownBlur = null, bgDrawAt = 0, bgDrawT = 0;
   const bgCanvases = new Map();             // blur -> canvas, for the current picture and window size
   const bgCanvasFor = blur => {
     const key = blur + '';
     if (bgCanvases.has(key)) { const c = bgCanvases.get(key); bgCanvases.delete(key); bgCanvases.set(key, c); return c; }
-    const W = innerWidth, H = innerHeight, k = blur === 0 ? Math.min(devicePixelRatio || 1, 2) : blur < 8 ? 1 : 0.5;
+    const W = innerWidth, H = innerHeight, k = blur === 0 ? Math.min(devicePixelRatio || 1, 2) : blur < 8 ? 1 : blur >= ALBUM_BLUR ? 0.25 : 0.5;
     const c = el('canvas', 'am-bg-cv');
     c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
     const ctx = c.getContext('2d');
-    if (blur) ctx.filter = `blur(${(blur * k).toFixed(2)}px)`;
+    if (blur) ctx.filter = `blur(${(blur * k).toFixed(2)}px)` + (look.bg === 'album' ? ' saturate(1.5) brightness(.62)' : '');
     // cover the window grown by 2 x blur on each side
     const bw = W + 4 * blur, bh = H + 4 * blur, iw = bgPic.naturalWidth, ih = bgPic.naturalHeight;
     const s = Math.max(bw / iw, bh / ih), dw = iw * s, dh = ih * s;
@@ -170,20 +173,22 @@
   };
   // the picture changed (applyBg): loaded, then drawn
   let bgPicRun = 0;
-  const setBgPic = url => {
+  const setBgPic = (url, keep) => {      // keep: the old one stays until the new one fades in over it
     const run = ++bgPicRun;
-    bgCanvases.clear(); bgShownBlur = null; bgPic = null;
-    bgLayer.querySelectorAll('.am-bg-cv').forEach(c => c.remove());
+    if (!keep) {
+      bgCanvases.clear(); bgShownBlur = null; bgPic = null;
+      bgLayer.querySelectorAll('.am-bg-cv').forEach(c => c.remove());
+    }
     if (!url || !canBgCanvas) return;
     const im = new Image();
-    im.onload = () => { if (run !== bgPicRun) return; bgPic = im; applyBgVars(); };
+    im.onload = () => { if (run !== bgPicRun) return; bgCanvases.clear(); bgShownBlur = null; bgPic = im; applyBgVars(); };
     im.src = url;
   };
   addEventListener('resize', () => { clearTimeout(bgDrawT); bgDrawT = setTimeout(() => { if (bgPic) { bgSize = ''; applyBgVars(); } }, 200); });
   html.classList.toggle('am-bg-css', !canBgCanvas);
   const applyBgVars = () => {
     // on the background layer itself, not <html> (see setVars in the settings): a Dim / Blur drag restyles only it
-    const blur = look.bg === 'color' ? 0 : blurFor(curPage);
+    const blur = bgBlurNow();
     bgLayer.style.setProperty('--am-bg-dim', String(look.bg === 'color' ? 0 : dimFor(curPage) / 100));
     bgLayer.style.setProperty('--am-bg-blur', blur + 'px');
     showBgBlur(blur);
@@ -191,7 +196,7 @@
   const restoreCleared = () => {
     for (const ref of clearedRefs) {
       const n = ref.deref();
-      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('box-shadow'); }
+      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('background-image'); n.style.removeProperty('box-shadow'); }
     }
     cleared = new WeakSet();
     clearedRefs = [];
@@ -210,12 +215,21 @@
   const sweepBg = () => {
     if (look.bg === 'default') return;
     if (clearedRefs.length > 200) clearedRefs = clearedRefs.filter(r => r.deref());   // the freed ones
+    // the colored block at the top of a page (home, album, playlist, artist): the background does that now
+    for (const n of document.querySelectorAll('#main-view main > div > div, [data-testid="entity-header"] > div, [data-testid="entity-header"] ~ div')) {
+      if (cleared.has(n) || n.childElementCount) continue;
+      const cs = getComputedStyle(n);
+      if (cs.position !== 'absolute' || !cs.backgroundImage.includes('gradient') && cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+      n.style.setProperty('background-image', 'none', 'important');
+      n.style.setProperty('background-color', 'transparent', 'important');
+      cleared.add(n); clearedRefs.push(new WeakRef(n));
+    }
     const seen = new Set();
     for (const fx of [0.02, 0.3, 0.6, 0.98]) for (const fy of [0.04, 0.5, 0.92]) {
       for (const n of document.elementsFromPoint(innerWidth * fx, innerHeight * fy)) {
         if (seen.has(n) || n === html || n === document.body) continue;
         seen.add(n);
-        if (cleared.has(n)) continue;
+        if (cleared.has(n) || n.matches(SP_PANELS)) continue;          // the glass of the panels stays
         if (n.closest('.am-bar, .am-menu, .am-set-back, .am-gm, .am-bg, .am-zen, .am-pp, #context-menu, [data-tippy-root], [role="dialog"], [data-testid="card-image"]')) continue;
         const r = n.getBoundingClientRect();
         if (!(r.height >= innerHeight * 0.5 || (r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25))) continue;
@@ -261,6 +275,7 @@
       console.table(rows);
     }, { capture: true, once: true });
   };
+  let albumSrc = '';
   const applyBg = async () => {
     const run = ++bgRun;
     let blob = null;
@@ -271,12 +286,24 @@
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     bgUrl = blob ? URL.createObjectURL(blob) : null;
     bgImg.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : 'none';
+    albumSrc = '';
     setBgPic(bgUrl);
+    bgLayer.classList.toggle('am-bg-album', look.bg === 'album');
     bgLayer.style.backgroundColor = look.bg === 'color' ? look.bgColor : '#000';
     applyBgVars();
     html.classList.toggle('am-bg-on', look.bg !== 'default');
     restoreCleared();
     sweepBg();
+    syncAlbumBg();
+  };
+  // Album: follows the song (the loop calls this). While nothing plays the last cover stays
+  const syncAlbumBg = () => {
+    if (look.bg !== 'album') return;
+    const src = artOf(navigator.mediaSession.metadata);
+    if (!src || src === albumSrc) return;
+    albumSrc = src;
+    if (canBgCanvas) setBgPic(src, true);
+    else bgImg.style.backgroundImage = `url("${src}")`;
   };
 
   /* settings controls (shared by the settings panel and the gradient maker) */
@@ -436,7 +463,7 @@
       } catch { if (bNote) bNote.textContent = 'Could not save that image'; }
     });
     const afterGradient = () => { bSeg(); renderBg(); };
-    const bSeg = ui.seg(ui.row(bCard), [['Default', 'default'], ['Color', 'color'], ['Image', 'image'], ['Gradient', 'gradient']],
+    const bSeg = ui.seg(ui.row(bCard), [['Album', 'album'], ['Spotify', 'default'], ['Color', 'color'], ['Image', 'image'], ['Gradient', 'gradient']],
       () => look.bg, v => {
         if (v === 'image' && !look.bgImageName) { pickImage(); return; }
         if (v === 'gradient' && !look.grad) { openGradientMaker(afterGradient); return; }
@@ -454,6 +481,9 @@
         const row = ui.row(bBody, 'am-set-inline');
         el('span', 'am-set-label', row).textContent = 'Color';
         ui.color(row, look.bgColor, v => { look.bgColor = v; bgLayer.style.backgroundColor = v; }, saveLook);
+      } else if (look.bg === 'album') {
+        ui.range(bBody, 'Dim', 0, 100, 1, '%', () => look.bgDim, v => { look.bgDim = v; applyBgVars(); saveLook(); });
+        el('div', 'am-set-note', ui.row(bBody)).textContent = 'The whole page takes its colors from the cover of the song';
       } else {
         const row = ui.row(bBody);
         const line = el('div', 'am-set-field', row);
@@ -501,9 +531,6 @@
         };
         renderPerPage();
         showOpen();
-      }
-      if (look.bg !== 'default') {
-        ui.toggle(bBody, 'Behind the player page', () => look.bgPlayer, v => { look.bgPlayer = v; saveLook(); applyBg(); });
       }
     };
     renderBg();

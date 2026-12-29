@@ -30,7 +30,7 @@
 
   // Spotify only puts the queue in the page while its queue / now playing panel is open: the peek shows then
   const nextSong = () => {
-    const panel = $('.Root__right-sidebar');
+    const panel = $(SP_RIGHT);
     if (!panel) return null;
     const head = [...panel.querySelectorAll('h2, h3, p, span')].find(n => /^next (in queue|from)/i.test(n.textContent.trim()));
     let box = head && head.parentElement, row = null;

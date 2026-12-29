@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1fy
 // @namespace    r1fy
-// @version      0.1.0
+// @version      0.1.1
 // @description  The r1ytm bar for the Spotify web player. A port of r1ytm by R1ftzy (MIT).
 // @match        https://open.spotify.com/*
 // @grant        none
@@ -19,8 +19,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.1.0';
-  const VERSION_NAME = '0.1.0';
+  const VERSION = '0.1.1';
+  const VERSION_NAME = '0.1.1';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -124,7 +124,21 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const tid = (id, root) => $(`[data-testid="${id}"]`, root);
   const spBar = () => tid('now-playing-bar') || $('.Root__now-playing-bar');
-  const spWidget = () => tid('now-playing-widget');
+  // Spotify's class names are random and change with every build. Its ids and test ids stay, so the parts of the page are
+  // found by those: the grid that holds everything, the row its player bar sits in, and the panel on the right
+  const SP_GRID = 'div:has(> #main-view)', SP_BAR_ROW = 'div:has(> [data-testid="now-playing-bar"])';
+  const SP_RIGHT_CELL = SP_GRID + ' > div:has(#Desktop_PanelContainer_Id)';
+  const SP_PANELS = `#main-view, #Desktop_LeftSidebar_Id > :first-child, ${SP_RIGHT_CELL} > div:has(#Desktop_PanelContainer_Id)`;
+  const SP_RIGHT = '#Desktop_PanelContainer_Id, .Root__right-sidebar';
+  // the song at the left of Spotify's bar: by its test id, else the smallest part of the bar with a link in it
+  const spWidget = () => {
+    const w = tid('now-playing-widget');
+    if (w) return w;
+    const b = spBar(), a = b && $('a[href*="/artist/"], a[href*="/album/"], a[href*="/track/"], a[href*="/show/"], a[href*="/episode/"]', b);
+    let n = a;
+    while (n && n.parentElement !== b && !n.parentElement.querySelector('[data-testid="player-controls"]')) n = n.parentElement;
+    return n || null;
+  };
   const CTRL = { PlayPause: 'control-button-playpause', Next: 'control-button-skip-forward', Previous: 'control-button-skip-back',
     Repeat: 'control-button-repeat', Shuffle: 'control-button-shuffle' };
   const yt = name => tid(CTRL[name], spBar() || document) ||
@@ -221,9 +235,12 @@
   };
 
   /* like: Spotify's "add to Liked Songs" button beside the song */
+  const LIKE_BTN = '[data-testid="add-button"], button[aria-checked]:not([data-testid^="control-button"], [role="switch"], [role="menuitemcheckbox"])';
   const ytLike = keepFound(() => {
-    const w = spWidget();
-    return w && ($('button[aria-checked]', w) || $('[data-testid="add-button"]', w) || null);
+    const w = spWidget(), b = spBar();
+    if (w && $(LIKE_BTN, w)) return $(LIKE_BTN, w);
+    const inBar = b && [...b.querySelectorAll(LIKE_BTN)].find(n => !n.closest('[data-testid="player-controls"]'));
+    return inBar || [...document.querySelectorAll(SP_RIGHT)].map(p => $(LIKE_BTN, p)).find(Boolean) || null;
   });
   const isLiked = lk => !!lk && lk.getAttribute('aria-checked') === 'true';
 
@@ -252,7 +269,11 @@
       Lyrics: spBtn('lyrics-button'), Queue: spBtn('control-button-queue') };
     for (const n of Object.keys(CTRL)) r[n] = yt(n);
     console.table(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ? 'found' : 'MISSING'])));
-    console.log('[r1fy] links:', ytLinks().map(a => a.getAttribute('href')), 'track:', curVideoId());
+    // everything the song part of Spotify's bar is made of, as text to send along with a bug report
+    const say = n => n.tagName.toLowerCase() + ['data-testid', 'aria-label', 'aria-checked', 'href'].map(k => n.hasAttribute(k) ? ` ${k}="${n.getAttribute(k).slice(0, 60)}"` : '').join('');
+    const b = spBar();
+    return ['r1fy ' + VERSION, ...Object.entries(r).map(([k, v]) => (v ? 'ok       ' : 'MISSING  ') + k), '',
+      ...(b ? [...b.querySelectorAll('[data-testid], button, a[href]')].map(say) : ['no player bar'])].join('\n');
   };
   /* ---------- the player page (ours: Spotify has none like it), lyrics, queue, hiding Spotify's bar ---------- */
   const reduceMotionMq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -329,7 +350,7 @@
   /* hide Spotify's bar (it stays in the page: our buttons press its buttons) and keep the page clear of ours */
   const hideStyle = el('style', null, document.head);
   hideStyle.textContent = `
-    .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
+    ${SP_BAR_ROW}, .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
       opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
@@ -426,21 +447,38 @@
   /* Spotify's menu for the playing song (right-click on it in Spotify's bar), used invisibly to run the actions */
   const spMenu = () => $('#context-menu [role="menu"], [data-tippy-root] [role="menu"]');
   const spMenuItem = re => [...(spMenu() ? spMenu().querySelectorAll('[role="menuitem"]') : [])].find(n => re.test(n.textContent.trim()));
+  const spMenuShut = () => { for (const n of [document.activeElement, document.body]) if (n) n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); };
+  // opened on the song's title, else its cover or an artist: the first one that brings up a menu
+  const openSpMenu = async w => {
+    const at = moreBtn.getBoundingClientRect();
+    const tries = [spTitleLink(), $('[data-testid="context-item-info-title"]', w), $('img', w), ...spArtistLinks().slice(0, 1), w.firstElementChild, w];
+    for (const n of new Set(tries.filter(Boolean))) {
+      n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, button: 2, buttons: 2,
+        clientX: Math.max(8, at.left - 220), clientY: at.top }));
+      const t0 = performance.now();
+      while (!spMenu() && performance.now() - t0 < 500) await nextFrame();
+      if (spMenu()) return true;
+    }
+    return false;
+  };
+  const hoverOver = n => {
+    for (const t of ['pointerover', 'pointerenter', 'pointermove']) n.dispatchEvent(new PointerEvent(t, { bubbles: true, view: window }));
+    for (const t of ['mouseover', 'mouseenter', 'mousemove']) n.dispatchEvent(new MouseEvent(t, { bubbles: true, view: window }));
+  };
   const runSpItem = async (re, label) => {
     const w = spWidget();
     if (!w) { toast('Nothing is playing'); return; }
     html.classList.add('am-menu-proxy');
+    let left = false;                      // Spotify's menu stays on screen (a list to pick from)
     try {
-      const r = w.getBoundingClientRect();
-      (spTitleLink() || w).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left, clientY: r.top }));
+      if (!await openSpMenu(w)) { toast("Could not open Spotify's menu"); return; }
+      let hit = null;
       const t0 = performance.now();
-      while (!spMenu() && performance.now() - t0 < 1500) await nextFrame();
-      const hit = spMenuItem(re);
-      if (!hit) { toast('Spotify has no "' + label + '" here'); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
-      hit.click();
-      // "Add to playlist" opens a submenu: leave it on screen for the pick
-      if (hit.getAttribute('aria-haspopup')) { html.classList.remove('am-menu-proxy'); hit.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); }
-    } finally { setTimeout(() => html.classList.remove('am-menu-proxy'), 200); }
+      while (!(hit = spMenuItem(re)) && performance.now() - t0 < 600) await nextFrame();      // some items come a moment later
+      if (!hit) { toast('Spotify has no "' + label + '" for this song'); spMenuShut(); return; }
+      if (hit.hasAttribute('aria-expanded') || hit.hasAttribute('aria-haspopup')) { left = true; html.classList.remove('am-menu-proxy'); hoverOver(hit); }
+      else hit.click();
+    } finally { if (!left) setTimeout(() => html.classList.remove('am-menu-proxy'), 250); }
   };
 
   // byline link indices: the album, and the first link that isn't the album (the artist)
@@ -948,9 +986,10 @@
   let lastLikeAt = 0;            // a like / unlike just now: Spotify's "Saved to liked music" toast is dropped (share.js)
   const likeBtn = btn(lcd, 'heart', () => {
     lastLikeAt = performance.now();
-    const t = ytLike();
-    if (t) t.click();
-    else console.warn('[am-bar] like button not found');
+    // a liked song: Spotify's button opens its playlist list instead of taking the like away, but its menu can
+    const t = ytLike(), on = isLiked(t);
+    if (t && !on) t.click();
+    else runSpItem(on ? /^remove from (your )?liked songs/i : /^(save|add) to (your )?liked songs|^remove from (your )?liked songs/i, 'Liked Songs');
   }, 'am-lcd-btn am-like');
   likeBtn.title = 'Like';
   const moreBtn = btn(lcd, 'more', b => openMenu(b), 'am-lcd-btn am-lcd-more');
@@ -2050,7 +2089,7 @@
       ranges.forEach(f => f());
       showSeg();
       // font / background back to default; the saved font file, image and gradient stay and can be picked again
-      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'default', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
+      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'album', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
       applyBanner();
       applyArtist();
       saveLook();
@@ -2801,7 +2840,7 @@
   })();
 
   const LOOK_DEF = { font: 'default', fontName: '', fontFile: '', fontScope: 'all',
-    bg: 'default', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
+    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
     dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 };
   const look = (() => {
     let s = {};
@@ -2900,17 +2939,20 @@
      The picture covers the window plus twice the blur on each side (as the CSS version did), so the blur doesn't
      darken the edges. Drawn at the screen's pixels when sharp, at 1x or half size when blurred (the blur hides it). */
   const BG_KEEP = 4, BG_DRAW_GAP_MS = 120;
+  // Album: the cover of the song, blurred until only its colors are left
+  const ALBUM_BLUR = 90;
+  const bgBlurNow = () => look.bg === 'color' ? 0 : look.bg === 'album' ? ALBUM_BLUR : blurFor(curPage);
   const canBgCanvas = (() => { try { return 'filter' in document.createElement('canvas').getContext('2d'); } catch { return false; } })();
   let bgPic = null, bgSize = '', bgShownBlur = null, bgDrawAt = 0, bgDrawT = 0;
   const bgCanvases = new Map();             // blur -> canvas, for the current picture and window size
   const bgCanvasFor = blur => {
     const key = blur + '';
     if (bgCanvases.has(key)) { const c = bgCanvases.get(key); bgCanvases.delete(key); bgCanvases.set(key, c); return c; }
-    const W = innerWidth, H = innerHeight, k = blur === 0 ? Math.min(devicePixelRatio || 1, 2) : blur < 8 ? 1 : 0.5;
+    const W = innerWidth, H = innerHeight, k = blur === 0 ? Math.min(devicePixelRatio || 1, 2) : blur < 8 ? 1 : blur >= ALBUM_BLUR ? 0.25 : 0.5;
     const c = el('canvas', 'am-bg-cv');
     c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
     const ctx = c.getContext('2d');
-    if (blur) ctx.filter = `blur(${(blur * k).toFixed(2)}px)`;
+    if (blur) ctx.filter = `blur(${(blur * k).toFixed(2)}px)` + (look.bg === 'album' ? ' saturate(1.5) brightness(.62)' : '');
     // cover the window grown by 2 x blur on each side
     const bw = W + 4 * blur, bh = H + 4 * blur, iw = bgPic.naturalWidth, ih = bgPic.naturalHeight;
     const s = Math.max(bw / iw, bh / ih), dw = iw * s, dh = ih * s;
@@ -2942,20 +2984,22 @@
   };
   // the picture changed (applyBg): loaded, then drawn
   let bgPicRun = 0;
-  const setBgPic = url => {
+  const setBgPic = (url, keep) => {      // keep: the old one stays until the new one fades in over it
     const run = ++bgPicRun;
-    bgCanvases.clear(); bgShownBlur = null; bgPic = null;
-    bgLayer.querySelectorAll('.am-bg-cv').forEach(c => c.remove());
+    if (!keep) {
+      bgCanvases.clear(); bgShownBlur = null; bgPic = null;
+      bgLayer.querySelectorAll('.am-bg-cv').forEach(c => c.remove());
+    }
     if (!url || !canBgCanvas) return;
     const im = new Image();
-    im.onload = () => { if (run !== bgPicRun) return; bgPic = im; applyBgVars(); };
+    im.onload = () => { if (run !== bgPicRun) return; bgCanvases.clear(); bgShownBlur = null; bgPic = im; applyBgVars(); };
     im.src = url;
   };
   addEventListener('resize', () => { clearTimeout(bgDrawT); bgDrawT = setTimeout(() => { if (bgPic) { bgSize = ''; applyBgVars(); } }, 200); });
   html.classList.toggle('am-bg-css', !canBgCanvas);
   const applyBgVars = () => {
     // on the background layer itself, not <html> (see setVars in the settings): a Dim / Blur drag restyles only it
-    const blur = look.bg === 'color' ? 0 : blurFor(curPage);
+    const blur = bgBlurNow();
     bgLayer.style.setProperty('--am-bg-dim', String(look.bg === 'color' ? 0 : dimFor(curPage) / 100));
     bgLayer.style.setProperty('--am-bg-blur', blur + 'px');
     showBgBlur(blur);
@@ -2963,7 +3007,7 @@
   const restoreCleared = () => {
     for (const ref of clearedRefs) {
       const n = ref.deref();
-      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('box-shadow'); }
+      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('background-image'); n.style.removeProperty('box-shadow'); }
     }
     cleared = new WeakSet();
     clearedRefs = [];
@@ -2982,12 +3026,21 @@
   const sweepBg = () => {
     if (look.bg === 'default') return;
     if (clearedRefs.length > 200) clearedRefs = clearedRefs.filter(r => r.deref());   // the freed ones
+    // the colored block at the top of a page (home, album, playlist, artist): the background does that now
+    for (const n of document.querySelectorAll('#main-view main > div > div, [data-testid="entity-header"] > div, [data-testid="entity-header"] ~ div')) {
+      if (cleared.has(n) || n.childElementCount) continue;
+      const cs = getComputedStyle(n);
+      if (cs.position !== 'absolute' || !cs.backgroundImage.includes('gradient') && cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+      n.style.setProperty('background-image', 'none', 'important');
+      n.style.setProperty('background-color', 'transparent', 'important');
+      cleared.add(n); clearedRefs.push(new WeakRef(n));
+    }
     const seen = new Set();
     for (const fx of [0.02, 0.3, 0.6, 0.98]) for (const fy of [0.04, 0.5, 0.92]) {
       for (const n of document.elementsFromPoint(innerWidth * fx, innerHeight * fy)) {
         if (seen.has(n) || n === html || n === document.body) continue;
         seen.add(n);
-        if (cleared.has(n)) continue;
+        if (cleared.has(n) || n.matches(SP_PANELS)) continue;          // the glass of the panels stays
         if (n.closest('.am-bar, .am-menu, .am-set-back, .am-gm, .am-bg, .am-zen, .am-pp, #context-menu, [data-tippy-root], [role="dialog"], [data-testid="card-image"]')) continue;
         const r = n.getBoundingClientRect();
         if (!(r.height >= innerHeight * 0.5 || (r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25))) continue;
@@ -3033,6 +3086,7 @@
       console.table(rows);
     }, { capture: true, once: true });
   };
+  let albumSrc = '';
   const applyBg = async () => {
     const run = ++bgRun;
     let blob = null;
@@ -3043,12 +3097,24 @@
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     bgUrl = blob ? URL.createObjectURL(blob) : null;
     bgImg.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : 'none';
+    albumSrc = '';
     setBgPic(bgUrl);
+    bgLayer.classList.toggle('am-bg-album', look.bg === 'album');
     bgLayer.style.backgroundColor = look.bg === 'color' ? look.bgColor : '#000';
     applyBgVars();
     html.classList.toggle('am-bg-on', look.bg !== 'default');
     restoreCleared();
     sweepBg();
+    syncAlbumBg();
+  };
+  // Album: follows the song (the loop calls this). While nothing plays the last cover stays
+  const syncAlbumBg = () => {
+    if (look.bg !== 'album') return;
+    const src = artOf(navigator.mediaSession.metadata);
+    if (!src || src === albumSrc) return;
+    albumSrc = src;
+    if (canBgCanvas) setBgPic(src, true);
+    else bgImg.style.backgroundImage = `url("${src}")`;
   };
 
   /* settings controls (shared by the settings panel and the gradient maker) */
@@ -3208,7 +3274,7 @@
       } catch { if (bNote) bNote.textContent = 'Could not save that image'; }
     });
     const afterGradient = () => { bSeg(); renderBg(); };
-    const bSeg = ui.seg(ui.row(bCard), [['Default', 'default'], ['Color', 'color'], ['Image', 'image'], ['Gradient', 'gradient']],
+    const bSeg = ui.seg(ui.row(bCard), [['Album', 'album'], ['Spotify', 'default'], ['Color', 'color'], ['Image', 'image'], ['Gradient', 'gradient']],
       () => look.bg, v => {
         if (v === 'image' && !look.bgImageName) { pickImage(); return; }
         if (v === 'gradient' && !look.grad) { openGradientMaker(afterGradient); return; }
@@ -3226,6 +3292,9 @@
         const row = ui.row(bBody, 'am-set-inline');
         el('span', 'am-set-label', row).textContent = 'Color';
         ui.color(row, look.bgColor, v => { look.bgColor = v; bgLayer.style.backgroundColor = v; }, saveLook);
+      } else if (look.bg === 'album') {
+        ui.range(bBody, 'Dim', 0, 100, 1, '%', () => look.bgDim, v => { look.bgDim = v; applyBgVars(); saveLook(); });
+        el('div', 'am-set-note', ui.row(bBody)).textContent = 'The whole page takes its colors from the cover of the song';
       } else {
         const row = ui.row(bBody);
         const line = el('div', 'am-set-field', row);
@@ -3273,9 +3342,6 @@
         };
         renderPerPage();
         showOpen();
-      }
-      if (look.bg !== 'default') {
-        ui.toggle(bBody, 'Behind the player page', () => look.bgPlayer, v => { look.bgPlayer = v; saveLook(); applyBg(); });
       }
     };
     renderBg();
@@ -3690,9 +3756,18 @@
     .am-bg-cv.am-on { opacity: 1; }
     .am-bg::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / var(--am-bg-dim, 0)); }
     html.am-bg-on, html.am-bg-on body { background: transparent !important; }
-    html.am-bg-on .Root__top-container, html.am-bg-on .main-view-container__scroll-node, html.am-bg-on .Root__main-view,
-    html.am-bg-on .Root__nav-bar > *, html.am-bg-on .Root__globalNav { background: transparent !important; }
-    html.am-bg-on .Root__main-view, html.am-bg-on .Root__nav-bar > nav > * { background: rgb(0 0 0 / .28) !important; }
+    html.am-bg-on ${SP_GRID}, html.am-bg-on [data-testid="global-nav-bar"], html.am-bg-on #Desktop_LeftSidebar_Id,
+    html.am-bg-on #Desktop_PanelContainer_Id { background: transparent !important; }
+    /* Spotify's three panels as dark glass: its own fills are variables, so everything inside follows */
+    html.am-bg-on #main-view, html.am-bg-on #Desktop_LeftSidebar_Id, html.am-bg-on ${SP_RIGHT_CELL} {
+      --background-base: transparent; --background-highlight: rgb(255 255 255 / .08); --background-elevated-base: rgb(255 255 255 / .07); }
+    html.am-bg-on :is(${SP_PANELS}) {
+      background: rgb(0 0 0 / .32) !important; border-radius: 14px !important; }
+    html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
+    /* the dark fade at the ends of the shelves */
+    html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
+    /* Background: Album. Until a song plays there is no cover, so a quiet glow stands in */
+    .am-bg.am-bg-album { background: radial-gradient(at 12% 8%, #4a1f3d, transparent 55%), radial-gradient(at 88% 85%, #1d2f5e, transparent 60%), #0b0a10 !important; }
     html.am-bg-on [data-testid="background-image"], html.am-bg-on .main-entityHeader-backgroundColor,
     html.am-bg-on .main-actionBarBackground-background, html.am-bg-on .main-home-homeHeader { background: none !important; }
     .am-bg::after { transition: background .35s ease; }
@@ -3933,7 +4008,7 @@
     }
     // Spotify's whole app keeps clear of the bar
     const css = html.classList.contains('am-fs') || html.classList.contains('am-ah') ? '' :
-      `.Root__top-container { padding-${pos}: ${space}px !important; box-sizing: border-box !important; }`;
+      `${SP_GRID}, .Root__top-container { padding-${pos}: ${space}px !important; box-sizing: border-box !important; }`;
     if (posStyle.textContent !== css) posStyle.textContent = css;
     if (!railRaf) railSync();
   };
@@ -4839,7 +4914,7 @@
   const tourIdle = () => bar.classList.contains('am-idle');
   // the first song on the page that can be played: its play button
   // the first song on the page that can be played
-  const tourPlayable = () => [...document.querySelectorAll('.Root__main-view [data-testid="play-button"]')].find(b => {
+  const tourPlayable = () => [...document.querySelectorAll('#main-view [data-testid="play-button"]')].find(b => {
     const r = b.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   });
@@ -4849,7 +4924,7 @@
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
-    'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
+    'Speed': { color: '#00a300', w: 1, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
     'AI songs': { color: '#da532c', w: 1, h: 1, icon: MI.ai[1] },
     'Zen': { color: '#2b2b30', w: 1, h: 1,
       icon: 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z' },
@@ -4963,7 +5038,7 @@
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
     { id: 'background', since: '0.1.0', ch: 'Look', title: 'Your background',
-      text: 'A color, a picture, a GIF or a gradient you paint.',
+      text: 'The cover\'s colors, one color, a picture, a GIF or a gradient you paint.',
       set: { cat: 'Background' },
       // opening the gradient maker here (Gradient, or Edit) goes on to the maker's steps
       auto: true, try: { text: 'Open the gradient maker', done: () => !!gmEl } },
@@ -4990,9 +5065,9 @@
       text: 'Look at it through frosted, reeded, tiled or wavy glass. Apply makes it your background.',
       target: () => tourGmPart('Glass'), also: tourGmApply },
 
-    { id: 'speed', since: '0.1.0', ch: 'Sound', title: 'Speed and pitch',
+    { id: 'speed', since: '0.1.0', ch: 'Speed', title: 'Speed and pitch',
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
-      set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
+      set: { cat: 'Bar & menus', rows: ['Speed', 'Keep pitch'] } },
 
 
     { id: 'ai-songs', since: '0.1.0', ch: 'AI songs', title: 'AI songs',
@@ -5814,6 +5889,7 @@
       transition: transform .18s ease, outline-color .15s ease, filter .15s ease; }
     @keyframes am-tour-tile { from { opacity: 0; transform: translateX(80px) rotateY(-50deg); } }
     .am-tour-tile:hover, .am-tour-tile:focus-visible { outline-color: #fff; transform: scale(1.035); z-index: 1; filter: brightness(1.08); }
+    .am-tour-tile.am-tour-start:hover, .am-tour-tile.am-tour-start:focus-visible { transform: scale(1.012); }
     .am-tour-tile:active { transform: scale(.97); }
     .am-tour-ticon { position: absolute; left: 16px; top: 14px; width: 34%; max-width: 46px; aspect-ratio: 1; fill: currentColor; }
     .am-tour-tlabel { position: relative; font-size: 19px; font-weight: 700; line-height: 1.1; }
@@ -5905,6 +5981,12 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.1.1', date: '2026-12-29', title: 'The whole page, not just the bar', items: [
+      'New background: Album, on by default. The page takes its colors from the cover of the song, and the library, the page and the right panel turn to glass. Background > Spotify brings the plain look back',
+      'Fixed: backgrounds and themes did almost nothing on the current Spotify page, and the page did not keep clear of the bar',
+      'Fixed: the like button, and Add to queue, Add to playlist, Song radio and View credits in the 3-dot menu',
+      'Fixed: the gap and the overlap in the tiles of the tour',
+    ] },
     { v: '0.1.0', date: '2026-12-29', title: 'r1ytm, now for Spotify', items: [
       'The floating bar replaces the Spotify web player\'s own: playback, like, volume, lyrics and queue, at the bottom, top, left or right',
       'Click the cover for a player page, with vinyl, the art circle and ripple covers',
@@ -6391,7 +6473,7 @@
 
   // Spotify only puts the queue in the page while its queue / now playing panel is open: the peek shows then
   const nextSong = () => {
-    const panel = $('.Root__right-sidebar');
+    const panel = $(SP_RIGHT);
     if (!panel) return null;
     const head = [...panel.querySelectorAll('h2, h3, p, span')].find(n => /^next (in queue|from)/i.test(n.textContent.trim()));
     let box = head && head.parentElement, row = null;
@@ -6999,7 +7081,7 @@
         const PW = 1024, PH = Math.max(1, Math.round(PW * innerHeight / innerWidth));
         try { await saveGradientBg(paintGrad(pr.grad, PW, PH), gradOf(pr.grad)); }
         catch (e) { console.warn('[am-bar] preset gradient failed', e); }
-      } else { look.bg = 'default'; saveLook(); applyBg(); }
+      } else { look.bg = 'album'; saveLook(); applyBg(); }
     } else {
       const lk = Object.assign({}, pr.look);
       if (!('fontScope' in lk)) lk.fontScope = look.fontScope;
@@ -7332,6 +7414,7 @@
     // panel stays smooth. The bar keeps updating, it is the live preview for the bar settings.
     const busy = !!setEl;
     if (!busy) perfPart('hideBase', hideBase);
+    syncAlbumBg();
     if (tick++ % 4 === 0 && !busy) { perfPart('syncGuideEntry', syncGuideEntry); }
     if (!busy && (performance.now() < scanUntil ? tick % 2 === 0 : tick % 8 === 2)) perfPart('sweepBg', sweepBg);
     perfPart('watchScan', watchScan);

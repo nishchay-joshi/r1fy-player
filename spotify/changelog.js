@@ -6,6 +6,12 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.1.1', date: '2026-12-29', title: 'The whole page, not just the bar', items: [
+      'New background: Album, on by default. The page takes its colors from the cover of the song, and the library, the page and the right panel turn to glass. Background > Spotify brings the plain look back',
+      'Fixed: backgrounds and themes did almost nothing on the current Spotify page, and the page did not keep clear of the bar',
+      'Fixed: the like button, and Add to queue, Add to playlist, Song radio and View credits in the 3-dot menu',
+      'Fixed: the gap and the overlap in the tiles of the tour',
+    ] },
     { v: '0.1.0', date: '2026-12-29', title: 'r1ytm, now for Spotify', items: [
       'The floating bar replaces the Spotify web player\'s own: playback, like, volume, lyrics and queue, at the bottom, top, left or right',
       'Click the cover for a player page, with vinyl, the art circle and ripple covers',

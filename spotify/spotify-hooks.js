@@ -4,7 +4,21 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const tid = (id, root) => $(`[data-testid="${id}"]`, root);
   const spBar = () => tid('now-playing-bar') || $('.Root__now-playing-bar');
-  const spWidget = () => tid('now-playing-widget');
+  // Spotify's class names are random and change with every build. Its ids and test ids stay, so the parts of the page are
+  // found by those: the grid that holds everything, the row its player bar sits in, and the panel on the right
+  const SP_GRID = 'div:has(> #main-view)', SP_BAR_ROW = 'div:has(> [data-testid="now-playing-bar"])';
+  const SP_RIGHT_CELL = SP_GRID + ' > div:has(#Desktop_PanelContainer_Id)';
+  const SP_PANELS = `#main-view, #Desktop_LeftSidebar_Id > :first-child, ${SP_RIGHT_CELL} > div:has(#Desktop_PanelContainer_Id)`;
+  const SP_RIGHT = '#Desktop_PanelContainer_Id, .Root__right-sidebar';
+  // the song at the left of Spotify's bar: by its test id, else the smallest part of the bar with a link in it
+  const spWidget = () => {
+    const w = tid('now-playing-widget');
+    if (w) return w;
+    const b = spBar(), a = b && $('a[href*="/artist/"], a[href*="/album/"], a[href*="/track/"], a[href*="/show/"], a[href*="/episode/"]', b);
+    let n = a;
+    while (n && n.parentElement !== b && !n.parentElement.querySelector('[data-testid="player-controls"]')) n = n.parentElement;
+    return n || null;
+  };
   const CTRL = { PlayPause: 'control-button-playpause', Next: 'control-button-skip-forward', Previous: 'control-button-skip-back',
     Repeat: 'control-button-repeat', Shuffle: 'control-button-shuffle' };
   const yt = name => tid(CTRL[name], spBar() || document) ||
@@ -101,9 +115,12 @@
   };
 
   /* like: Spotify's "add to Liked Songs" button beside the song */
+  const LIKE_BTN = '[data-testid="add-button"], button[aria-checked]:not([data-testid^="control-button"], [role="switch"], [role="menuitemcheckbox"])';
   const ytLike = keepFound(() => {
-    const w = spWidget();
-    return w && ($('button[aria-checked]', w) || $('[data-testid="add-button"]', w) || null);
+    const w = spWidget(), b = spBar();
+    if (w && $(LIKE_BTN, w)) return $(LIKE_BTN, w);
+    const inBar = b && [...b.querySelectorAll(LIKE_BTN)].find(n => !n.closest('[data-testid="player-controls"]'));
+    return inBar || [...document.querySelectorAll(SP_RIGHT)].map(p => $(LIKE_BTN, p)).find(Boolean) || null;
   });
   const isLiked = lk => !!lk && lk.getAttribute('aria-checked') === 'true';
 
@@ -132,5 +149,9 @@
       Lyrics: spBtn('lyrics-button'), Queue: spBtn('control-button-queue') };
     for (const n of Object.keys(CTRL)) r[n] = yt(n);
     console.table(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ? 'found' : 'MISSING'])));
-    console.log('[r1fy] links:', ytLinks().map(a => a.getAttribute('href')), 'track:', curVideoId());
+    // everything the song part of Spotify's bar is made of, as text to send along with a bug report
+    const say = n => n.tagName.toLowerCase() + ['data-testid', 'aria-label', 'aria-checked', 'href'].map(k => n.hasAttribute(k) ? ` ${k}="${n.getAttribute(k).slice(0, 60)}"` : '').join('');
+    const b = spBar();
+    return ['r1fy ' + VERSION, ...Object.entries(r).map(([k, v]) => (v ? 'ok       ' : 'MISSING  ') + k), '',
+      ...(b ? [...b.querySelectorAll('[data-testid], button, a[href]')].map(say) : ['no player bar'])].join('\n');
   };

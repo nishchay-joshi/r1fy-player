@@ -75,7 +75,7 @@
   const tourIdle = () => bar.classList.contains('am-idle');
   // the first song on the page that can be played: its play button
   // the first song on the page that can be played
-  const tourPlayable = () => [...document.querySelectorAll('.Root__main-view [data-testid="play-button"]')].find(b => {
+  const tourPlayable = () => [...document.querySelectorAll('#main-view [data-testid="play-button"]')].find(b => {
     const r = b.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   });
@@ -85,7 +85,7 @@
     'The bar': { color: '#fa586a', w: 2, h: 1, icon: P.play },
     'Look': { color: '#9f00a7', w: 1, h: 1,
       icon: 'M12 3a9 9 0 000 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z' },
-    'Sound': { color: '#00a300', w: 2, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
+    'Speed': { color: '#00a300', w: 1, h: 1, icon: 'M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z' },
     'AI songs': { color: '#da532c', w: 1, h: 1, icon: MI.ai[1] },
     'Zen': { color: '#2b2b30', w: 1, h: 1,
       icon: 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 01-4.4 2.26 5.4 5.4 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z' },
@@ -199,7 +199,7 @@
       text: 'From your device, Google Fonts or a file.',
       set: { cat: 'Font' }, also: () => [bar] },
     { id: 'background', since: '0.1.0', ch: 'Look', title: 'Your background',
-      text: 'A color, a picture, a GIF or a gradient you paint.',
+      text: 'The cover\'s colors, one color, a picture, a GIF or a gradient you paint.',
       set: { cat: 'Background' },
       // opening the gradient maker here (Gradient, or Edit) goes on to the maker's steps
       auto: true, try: { text: 'Open the gradient maker', done: () => !!gmEl } },
@@ -226,9 +226,9 @@
       text: 'Look at it through frosted, reeded, tiled or wavy glass. Apply makes it your background.',
       target: () => tourGmPart('Glass'), also: tourGmApply },
 
-    { id: 'speed', since: '0.1.0', ch: 'Sound', title: 'Speed and pitch',
+    { id: 'speed', since: '0.1.0', ch: 'Speed', title: 'Speed and pitch',
       text: 'From 0.5× to 2×. Keep pitch off for nightcore.',
-      set: { cat: 'Sound', rows: ['Speed', 'Keep pitch'] } },
+      set: { cat: 'Bar & menus', rows: ['Speed', 'Keep pitch'] } },
 
 
     { id: 'ai-songs', since: '0.1.0', ch: 'AI songs', title: 'AI songs',
@@ -1050,6 +1050,7 @@
       transition: transform .18s ease, outline-color .15s ease, filter .15s ease; }
     @keyframes am-tour-tile { from { opacity: 0; transform: translateX(80px) rotateY(-50deg); } }
     .am-tour-tile:hover, .am-tour-tile:focus-visible { outline-color: #fff; transform: scale(1.035); z-index: 1; filter: brightness(1.08); }
+    .am-tour-tile.am-tour-start:hover, .am-tour-tile.am-tour-start:focus-visible { transform: scale(1.012); }
     .am-tour-tile:active { transform: scale(.97); }
     .am-tour-ticon { position: absolute; left: 16px; top: 14px; width: 34%; max-width: 46px; aspect-ratio: 1; fill: currentColor; }
     .am-tour-tlabel { position: relative; font-size: 19px; font-weight: 700; line-height: 1.1; }

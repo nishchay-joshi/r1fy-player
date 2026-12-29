@@ -73,7 +73,7 @@
   /* hide Spotify's bar (it stays in the page: our buttons press its buttons) and keep the page clear of ours */
   const hideStyle = el('style', null, document.head);
   hideStyle.textContent = `
-    .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
+    ${SP_BAR_ROW}, .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
       opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }

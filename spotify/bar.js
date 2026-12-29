@@ -45,9 +45,10 @@
   let lastLikeAt = 0;            // a like / unlike just now: Spotify's "Saved to liked music" toast is dropped (share.js)
   const likeBtn = btn(lcd, 'heart', () => {
     lastLikeAt = performance.now();
-    const t = ytLike();
-    if (t) t.click();
-    else console.warn('[am-bar] like button not found');
+    // a liked song: Spotify's button opens its playlist list instead of taking the like away, but its menu can
+    const t = ytLike(), on = isLiked(t);
+    if (t && !on) t.click();
+    else runSpItem(on ? /^remove from (your )?liked songs/i : /^(save|add) to (your )?liked songs|^remove from (your )?liked songs/i, 'Liked Songs');
   }, 'am-lcd-btn am-like');
   likeBtn.title = 'Like';
   const moreBtn = btn(lcd, 'more', b => openMenu(b), 'am-lcd-btn am-lcd-more');

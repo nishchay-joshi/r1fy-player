@@ -406,9 +406,18 @@
     .am-bg-cv.am-on { opacity: 1; }
     .am-bg::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / var(--am-bg-dim, 0)); }
     html.am-bg-on, html.am-bg-on body { background: transparent !important; }
-    html.am-bg-on .Root__top-container, html.am-bg-on .main-view-container__scroll-node, html.am-bg-on .Root__main-view,
-    html.am-bg-on .Root__nav-bar > *, html.am-bg-on .Root__globalNav { background: transparent !important; }
-    html.am-bg-on .Root__main-view, html.am-bg-on .Root__nav-bar > nav > * { background: rgb(0 0 0 / .28) !important; }
+    html.am-bg-on ${SP_GRID}, html.am-bg-on [data-testid="global-nav-bar"], html.am-bg-on #Desktop_LeftSidebar_Id,
+    html.am-bg-on #Desktop_PanelContainer_Id { background: transparent !important; }
+    /* Spotify's three panels as dark glass: its own fills are variables, so everything inside follows */
+    html.am-bg-on #main-view, html.am-bg-on #Desktop_LeftSidebar_Id, html.am-bg-on ${SP_RIGHT_CELL} {
+      --background-base: transparent; --background-highlight: rgb(255 255 255 / .08); --background-elevated-base: rgb(255 255 255 / .07); }
+    html.am-bg-on :is(${SP_PANELS}) {
+      background: rgb(0 0 0 / .32) !important; border-radius: 14px !important; }
+    html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
+    /* the dark fade at the ends of the shelves */
+    html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
+    /* Background: Album. Until a song plays there is no cover, so a quiet glow stands in */
+    .am-bg.am-bg-album { background: radial-gradient(at 12% 8%, #4a1f3d, transparent 55%), radial-gradient(at 88% 85%, #1d2f5e, transparent 60%), #0b0a10 !important; }
     html.am-bg-on [data-testid="background-image"], html.am-bg-on .main-entityHeader-backgroundColor,
     html.am-bg-on .main-actionBarBackground-background, html.am-bg-on .main-home-homeHeader { background: none !important; }
     .am-bg::after { transition: background .35s ease; }

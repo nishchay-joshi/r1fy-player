@@ -156,7 +156,7 @@
     }
     // Spotify's whole app keeps clear of the bar
     const css = html.classList.contains('am-fs') || html.classList.contains('am-ah') ? '' :
-      `.Root__top-container { padding-${pos}: ${space}px !important; box-sizing: border-box !important; }`;
+      `${SP_GRID}, .Root__top-container { padding-${pos}: ${space}px !important; box-sizing: border-box !important; }`;
     if (posStyle.textContent !== css) posStyle.textContent = css;
     if (!railRaf) railSync();
   };
