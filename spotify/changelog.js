@@ -6,6 +6,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.3', date: '2026-12-29', title: 'An even cleaner top bar', items: [
+      'The bell, friend activity and your profile are hidden too. Misc > Top bar brings each one back',
+    ] },
     { v: '0.2.2', date: '2026-12-29', title: 'A cleaner top bar', items: [
       'The Spotify logo and Install App are hidden. Misc > Top bar brings them back',
     ] },

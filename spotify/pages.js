@@ -79,6 +79,11 @@
     /* the logo keeps its place, so the search stays in the middle */
     html.am-no-logo [data-testid="global-nav-bar"] a[href="/"] { visibility: hidden; }
     html.am-no-install [data-testid="global-nav-bar"] a[href="/download"] { display: none !important; }
+    html.am-no-news [data-testid="global-nav-bar"] [data-testid="whats-new-feed-button"],
+    html.am-no-friends [data-testid="global-nav-bar"] [data-testid="friend-activity-button"],
+    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"],
+    /* the "getting started" ring around the profile picture is a button of its own, beside it */
+    html.am-no-profile [data-testid="global-nav-bar"] div:has(+ div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"])) { display: none !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
     .am-pp-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(70px) saturate(160%) brightness(.45); }

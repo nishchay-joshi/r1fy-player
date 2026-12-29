@@ -3,8 +3,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.2.2';
-  const VERSION_NAME = '0.2.2';
+  const VERSION = '0.2.3';
+  const VERSION_NAME = '0.2.3';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -340,6 +340,11 @@
     /* the logo keeps its place, so the search stays in the middle */
     html.am-no-logo [data-testid="global-nav-bar"] a[href="/"] { visibility: hidden; }
     html.am-no-install [data-testid="global-nav-bar"] a[href="/download"] { display: none !important; }
+    html.am-no-news [data-testid="global-nav-bar"] [data-testid="whats-new-feed-button"],
+    html.am-no-friends [data-testid="global-nav-bar"] [data-testid="friend-activity-button"],
+    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"],
+    /* the "getting started" ring around the profile picture is a button of its own, beside it */
+    html.am-no-profile [data-testid="global-nav-bar"] div:has(+ div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"])) { display: none !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
     .am-pp-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(70px) saturate(160%) brightness(.45); }
@@ -1608,6 +1613,9 @@
     // pages.js: Spotify's top bar
     { group: 'Misc', sub: 'Top bar', key: 'hideLogo', type: 'toggle', label: 'Hide the Spotify logo', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Top bar', key: 'hideInstall', type: 'toggle', label: 'Hide Install App', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'hideNews', type: 'toggle', label: 'Hide the bell (What\'s New)', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'hideFriends', type: 'toggle', label: 'Hide friend activity', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'hideProfile', type: 'toggle', label: 'Hide your profile (log out, account)', min: 0, max: 1, def: 1 },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -1826,6 +1834,9 @@
     document.documentElement.classList.toggle('am-easy-track', !!settings.easyTrack);
     document.documentElement.classList.toggle('am-no-logo', !!settings.hideLogo);
     document.documentElement.classList.toggle('am-no-install', !!settings.hideInstall);
+    document.documentElement.classList.toggle('am-no-news', !!settings.hideNews);
+    document.documentElement.classList.toggle('am-no-friends', !!settings.hideFriends);
+    document.documentElement.classList.toggle('am-no-profile', !!settings.hideProfile);
     document.documentElement.classList.toggle('am-show-volpct', !!settings.volPct);
     document.documentElement.classList.toggle('am-dock', !settings.barFloat);
     applyRefraction();
@@ -6120,6 +6131,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.3', date: '2026-12-29', title: 'An even cleaner top bar', items: [
+      'The bell, friend activity and your profile are hidden too. Misc > Top bar brings each one back',
+    ] },
     { v: '0.2.2', date: '2026-12-29', title: 'A cleaner top bar', items: [
       'The Spotify logo and Install App are hidden. Misc > Top bar brings them back',
     ] },
