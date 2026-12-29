@@ -6,6 +6,10 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.4', date: '2026-12-29', title: 'Your profile is back in the top bar', items: [
+      'The profile circle shows again, without the green ring around it. Both are switches in Misc > Top bar',
+      'Fixed: an empty circle stayed behind when the profile was hidden',
+    ] },
     { v: '0.2.3', date: '2026-12-29', title: 'An even cleaner top bar', items: [
       'The bell, friend activity and your profile are hidden too. Misc > Top bar brings each one back',
     ] },

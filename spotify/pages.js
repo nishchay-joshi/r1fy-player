@@ -72,6 +72,8 @@
   };
 
   /* hide Spotify's bar (it stays in the page: our buttons press its buttons) and keep the page clear of ours */
+  // a new account: the profile picture shares a round holder with a "getting started" ring, which opens when pointed at
+  const SP_PROFILE = '[data-testid="global-nav-bar"] div:has(> div + div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"]))';
   const hideStyle = el('style', null, document.head);
   hideStyle.textContent = `
     ${SP_BAR_ROW}, .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
@@ -81,9 +83,9 @@
     html.am-no-install [data-testid="global-nav-bar"] a[href="/download"] { display: none !important; }
     html.am-no-news [data-testid="global-nav-bar"] [data-testid="whats-new-feed-button"],
     html.am-no-friends [data-testid="global-nav-bar"] [data-testid="friend-activity-button"],
-    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"],
-    /* the "getting started" ring around the profile picture is a button of its own, beside it */
-    html.am-no-profile [data-testid="global-nav-bar"] div:has(+ div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"])) { display: none !important; }
+    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"], html.am-no-profile ${SP_PROFILE},
+    html.am-no-ring ${SP_PROFILE} > div:not(:has(> [data-testid="user-widget-link"])) { display: none !important; }
+    html.am-no-ring ${SP_PROFILE} { width: 48px !important; background: none !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
     .am-pp-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(70px) saturate(160%) brightness(.45); }

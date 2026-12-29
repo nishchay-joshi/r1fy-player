@@ -70,7 +70,8 @@
     { group: 'Misc', sub: 'Top bar', key: 'hideInstall', type: 'toggle', label: 'Hide Install App', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Top bar', key: 'hideNews', type: 'toggle', label: 'Hide the bell (What\'s New)', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Top bar', key: 'hideFriends', type: 'toggle', label: 'Hide friend activity', min: 0, max: 1, def: 1 },
-    { group: 'Misc', sub: 'Top bar', key: 'hideProfile', type: 'toggle', label: 'Hide your profile (log out, account)', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'noProfile', type: 'toggle', label: 'Hide your profile (log out, account)', min: 0, max: 1, def: 0 },
+    { group: 'Misc', sub: 'Top bar', key: 'noRing', type: 'toggle', label: 'Hide the "getting started" ring', min: 0, max: 1, def: 1 },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -291,7 +292,8 @@
     document.documentElement.classList.toggle('am-no-install', !!settings.hideInstall);
     document.documentElement.classList.toggle('am-no-news', !!settings.hideNews);
     document.documentElement.classList.toggle('am-no-friends', !!settings.hideFriends);
-    document.documentElement.classList.toggle('am-no-profile', !!settings.hideProfile);
+    document.documentElement.classList.toggle('am-no-profile', !!settings.noProfile);
+    document.documentElement.classList.toggle('am-no-ring', !!settings.noRing);
     document.documentElement.classList.toggle('am-show-volpct', !!settings.volPct);
     document.documentElement.classList.toggle('am-dock', !settings.barFloat);
     applyRefraction();

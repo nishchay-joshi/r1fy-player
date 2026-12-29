@@ -3,8 +3,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.2.3';
-  const VERSION_NAME = '0.2.3';
+  const VERSION = '0.2.4';
+  const VERSION_NAME = '0.2.4';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -333,6 +333,8 @@
   };
 
   /* hide Spotify's bar (it stays in the page: our buttons press its buttons) and keep the page clear of ours */
+  // a new account: the profile picture shares a round holder with a "getting started" ring, which opens when pointed at
+  const SP_PROFILE = '[data-testid="global-nav-bar"] div:has(> div + div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"]))';
   const hideStyle = el('style', null, document.head);
   hideStyle.textContent = `
     ${SP_BAR_ROW}, .Root__now-playing-bar, [data-testid="now-playing-bar"] { height: 0 !important; min-height: 0 !important; overflow: hidden !important;
@@ -342,9 +344,9 @@
     html.am-no-install [data-testid="global-nav-bar"] a[href="/download"] { display: none !important; }
     html.am-no-news [data-testid="global-nav-bar"] [data-testid="whats-new-feed-button"],
     html.am-no-friends [data-testid="global-nav-bar"] [data-testid="friend-activity-button"],
-    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"],
-    /* the "getting started" ring around the profile picture is a button of its own, beside it */
-    html.am-no-profile [data-testid="global-nav-bar"] div:has(+ div > [data-testid="user-widget-link"]):not(:has([data-testid="whats-new-feed-button"], [data-testid="friend-activity-button"])) { display: none !important; }
+    html.am-no-profile [data-testid="global-nav-bar"] [data-testid="user-widget-link"], html.am-no-profile ${SP_PROFILE},
+    html.am-no-ring ${SP_PROFILE} > div:not(:has(> [data-testid="user-widget-link"])) { display: none !important; }
+    html.am-no-ring ${SP_PROFILE} { width: 48px !important; background: none !important; }
     .am-pp { position: fixed; inset: 0; z-index: 99990; display: grid; place-items: center; overflow: hidden; background: #0d0d0f;
       color: #fff; font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif); }
     .am-pp-bg { position: absolute; inset: -80px; background: center / cover no-repeat; filter: blur(70px) saturate(160%) brightness(.45); }
@@ -1615,7 +1617,8 @@
     { group: 'Misc', sub: 'Top bar', key: 'hideInstall', type: 'toggle', label: 'Hide Install App', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Top bar', key: 'hideNews', type: 'toggle', label: 'Hide the bell (What\'s New)', min: 0, max: 1, def: 1 },
     { group: 'Misc', sub: 'Top bar', key: 'hideFriends', type: 'toggle', label: 'Hide friend activity', min: 0, max: 1, def: 1 },
-    { group: 'Misc', sub: 'Top bar', key: 'hideProfile', type: 'toggle', label: 'Hide your profile (log out, account)', min: 0, max: 1, def: 1 },
+    { group: 'Misc', sub: 'Top bar', key: 'noProfile', type: 'toggle', label: 'Hide your profile (log out, account)', min: 0, max: 1, def: 0 },
+    { group: 'Misc', sub: 'Top bar', key: 'noRing', type: 'toggle', label: 'Hide the "getting started" ring', min: 0, max: 1, def: 1 },
     // title-links.js: the volume control (shown in Bar & menus, after Behavior)
     { group: 'Bar & menus', sub: 'Volume', key: 'volPct', type: 'toggle', label: 'Show volume %', min: 0, max: 1, def: 0 },
     { group: 'Bar & menus', sub: 'Volume', key: 'volInvert', type: 'toggle', label: 'Invert scroll', min: 0, max: 1, def: 0 },
@@ -1836,7 +1839,8 @@
     document.documentElement.classList.toggle('am-no-install', !!settings.hideInstall);
     document.documentElement.classList.toggle('am-no-news', !!settings.hideNews);
     document.documentElement.classList.toggle('am-no-friends', !!settings.hideFriends);
-    document.documentElement.classList.toggle('am-no-profile', !!settings.hideProfile);
+    document.documentElement.classList.toggle('am-no-profile', !!settings.noProfile);
+    document.documentElement.classList.toggle('am-no-ring', !!settings.noRing);
     document.documentElement.classList.toggle('am-show-volpct', !!settings.volPct);
     document.documentElement.classList.toggle('am-dock', !settings.barFloat);
     applyRefraction();
@@ -6131,6 +6135,10 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.4', date: '2026-12-29', title: 'Your profile is back in the top bar', items: [
+      'The profile circle shows again, without the green ring around it. Both are switches in Misc > Top bar',
+      'Fixed: an empty circle stayed behind when the profile was hidden',
+    ] },
     { v: '0.2.3', date: '2026-12-29', title: 'An even cleaner top bar', items: [
       'The bell, friend activity and your profile are hidden too. Misc > Top bar brings each one back',
     ] },
