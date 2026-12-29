@@ -210,7 +210,7 @@
     tourOff(); clearInterval(timer); loopOff = true; cancelAnimationFrame(kickRaf);
     closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
     for (const n of [bar, ppEl, toastEl, peekEl, fly, shade, edge, rope, shareStyle, peekStyle, ahStyle, keyStyle, themeStyle, styleEl,
-      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
+      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     if (fileFace) document.fonts.delete(fileFace);

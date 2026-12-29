@@ -116,7 +116,7 @@
   const SP_RIGHT = '#Desktop_PanelContainer_Id, .Root__right-sidebar';
   // the song at the left of Spotify's bar: by its test id, else the smallest part of the bar with a link in it
   const spWidget = () => {
-    const w = tid('now-playing-widget');
+    const w = tid('now-playing-widget') || tid('now-playing-widget-v2');
     if (w) return w;
     const b = spBar(), a = b && $('a[href*="/artist/"], a[href*="/album/"], a[href*="/track/"], a[href*="/show/"], a[href*="/episode/"]', b);
     let n = a;
@@ -2073,7 +2073,7 @@
       ranges.forEach(f => f());
       showSeg();
       // font / background back to default; the saved font file, image and gradient stay and can be picked again
-      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'album', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
+      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'album', bgDim: 25, bgPanel: 45, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
       applyBanner();
       applyArtist();
       saveLook();
@@ -2186,7 +2186,7 @@
     .am-set { width: min(400px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
       padding: 18px; border-radius: 22px; color: #fff; scrollbar-width: none;
       font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif);
-      background: rgb(30 30 32 / .78);
+      background: rgb(30 30 32 / .94);
       backdrop-filter: blur(40px) saturate(190%); -webkit-backdrop-filter: blur(40px) saturate(190%);
       border: 1px solid rgb(255 255 255 / .12);
       box-shadow: 0 24px 70px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .07);
@@ -2824,7 +2824,7 @@
   })();
 
   const LOOK_DEF = { font: 'default', fontName: '', fontFile: '', fontScope: 'all',
-    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
+    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgPanel: 45, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
     dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 };
   const look = (() => {
     let s = {};
@@ -2981,6 +2981,9 @@
   };
   addEventListener('resize', () => { clearTimeout(bgDrawT); bgDrawT = setTimeout(() => { if (bgPic) { bgSize = ''; applyBgVars(); } }, 200); });
   html.classList.toggle('am-bg-css', !canBgCanvas);
+  // how solid the library, the page and the right panel are over the background (a rule of its own, see setVars)
+  const panelStyle = el('style', null, document.head);
+  const applyPanels = () => { panelStyle.textContent = `html.am-bg-on :is(${SP_PANELS}) { background: rgb(0 0 0 / ${look.bgPanel / 100}) !important; }`; };
   const applyBgVars = () => {
     // on the background layer itself, not <html> (see setVars in the settings): a Dim / Blur drag restyles only it
     const blur = bgBlurNow();
@@ -3024,6 +3027,8 @@
       for (const n of document.elementsFromPoint(innerWidth * fx, innerHeight * fy)) {
         if (seen.has(n) || n === html || n === document.body) continue;
         seen.add(n);
+        // only the page itself. Menus, the search list, dialogs and other things that open over it keep their fill
+        if (!n.closest('#main-view') || n.closest('[role="menu"], [role="listbox"], [role="tooltip"], [aria-modal="true"]')) continue;
         if (cleared.has(n) || n.matches(SP_PANELS)) continue;          // the glass of the panels stays
         if (n.closest('.am-bar, .am-menu, .am-set-back, .am-gm, .am-bg, .am-zen, .am-pp, #context-menu, [data-tippy-root], [role="dialog"], [data-testid="card-image"]')) continue;
         const r = n.getBoundingClientRect();
@@ -3072,6 +3077,7 @@
   };
   let albumSrc = '';
   const applyBg = async () => {
+    applyPanels();
     const run = ++bgRun;
     let blob = null;
     if (look.bg === 'image' || look.bg === 'gradient') {
@@ -3279,7 +3285,7 @@
       } else if (look.bg === 'album') {
         ui.range(bBody, 'Dim', 0, 100, 1, '%', () => look.bgDim, v => { look.bgDim = v; applyBgVars(); saveLook(); });
         el('div', 'am-set-note', ui.row(bBody)).textContent = 'The whole page takes its colors from the cover of the song';
-      } else {
+      } else if (look.bg !== 'default') {
         const row = ui.row(bBody);
         const line = el('div', 'am-set-field', row);
         if (look.bg === 'image') {
@@ -3327,6 +3333,7 @@
         renderPerPage();
         showOpen();
       }
+      if (look.bg !== 'default') ui.range(bBody, 'Panel opacity', 0, 100, 1, '%', () => look.bgPanel, v => { look.bgPanel = v; applyPanels(); saveLook(); });
     };
     renderBg();
     return () => { fSeg(); renderFont(false); bSeg(); renderBg(); };
@@ -3746,7 +3753,7 @@
     html.am-bg-on #main-view, html.am-bg-on #Desktop_LeftSidebar_Id, html.am-bg-on ${SP_RIGHT_CELL} {
       --background-base: transparent; --background-highlight: rgb(255 255 255 / .08); --background-elevated-base: rgb(255 255 255 / .07); }
     html.am-bg-on :is(${SP_PANELS}) {
-      background: rgb(0 0 0 / .32) !important; border-radius: 14px !important; }
+      border-radius: 14px !important; }
     html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
     /* the dark fade at the ends of the shelves */
     html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
@@ -7440,7 +7447,7 @@
     tourOff(); clearInterval(timer); loopOff = true; cancelAnimationFrame(kickRaf);
     closeMenu(); closeSettings(); closePalette(); peekReset(); aiOff(); zenOff(); meltOff(); vinylOff(); circleOff(); hqReset(); flyClear();
     for (const n of [bar, ppEl, toastEl, peekEl, fly, shade, edge, rope, shareStyle, peekStyle, ahStyle, keyStyle, themeStyle, styleEl,
-      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
+      setStyle, setVars, posBase, posStyle, hideStyle, menuSkin, lookStyle, panelStyle, googleStyle, bgLayer, navBox, refractDefs]) n.remove();
     restoreCleared();
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     if (fileFace) document.fonts.delete(fileFace);

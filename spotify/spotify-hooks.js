@@ -12,7 +12,7 @@
   const SP_RIGHT = '#Desktop_PanelContainer_Id, .Root__right-sidebar';
   // the song at the left of Spotify's bar: by its test id, else the smallest part of the bar with a link in it
   const spWidget = () => {
-    const w = tid('now-playing-widget');
+    const w = tid('now-playing-widget') || tid('now-playing-widget-v2');
     if (w) return w;
     const b = spBar(), a = b && $('a[href*="/artist/"], a[href*="/album/"], a[href*="/track/"], a[href*="/show/"], a[href*="/episode/"]', b);
     let n = a;

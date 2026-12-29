@@ -29,7 +29,7 @@
   })();
 
   const LOOK_DEF = { font: 'default', fontName: '', fontFile: '', fontScope: 'all',
-    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
+    bg: 'album', bgColor: '#1d1430', bgDim: 25, bgPanel: 45, bgBlur: 0, bgPlayer: 1, bgImageName: '', grad: null,
     dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 };
   const look = (() => {
     let s = {};
@@ -186,6 +186,9 @@
   };
   addEventListener('resize', () => { clearTimeout(bgDrawT); bgDrawT = setTimeout(() => { if (bgPic) { bgSize = ''; applyBgVars(); } }, 200); });
   html.classList.toggle('am-bg-css', !canBgCanvas);
+  // how solid the library, the page and the right panel are over the background (a rule of its own, see setVars)
+  const panelStyle = el('style', null, document.head);
+  const applyPanels = () => { panelStyle.textContent = `html.am-bg-on :is(${SP_PANELS}) { background: rgb(0 0 0 / ${look.bgPanel / 100}) !important; }`; };
   const applyBgVars = () => {
     // on the background layer itself, not <html> (see setVars in the settings): a Dim / Blur drag restyles only it
     const blur = bgBlurNow();
@@ -229,6 +232,8 @@
       for (const n of document.elementsFromPoint(innerWidth * fx, innerHeight * fy)) {
         if (seen.has(n) || n === html || n === document.body) continue;
         seen.add(n);
+        // only the page itself. Menus, the search list, dialogs and other things that open over it keep their fill
+        if (!n.closest('#main-view') || n.closest('[role="menu"], [role="listbox"], [role="tooltip"], [aria-modal="true"]')) continue;
         if (cleared.has(n) || n.matches(SP_PANELS)) continue;          // the glass of the panels stays
         if (n.closest('.am-bar, .am-menu, .am-set-back, .am-gm, .am-bg, .am-zen, .am-pp, #context-menu, [data-tippy-root], [role="dialog"], [data-testid="card-image"]')) continue;
         const r = n.getBoundingClientRect();
@@ -277,6 +282,7 @@
   };
   let albumSrc = '';
   const applyBg = async () => {
+    applyPanels();
     const run = ++bgRun;
     let blob = null;
     if (look.bg === 'image' || look.bg === 'gradient') {
@@ -484,7 +490,7 @@
       } else if (look.bg === 'album') {
         ui.range(bBody, 'Dim', 0, 100, 1, '%', () => look.bgDim, v => { look.bgDim = v; applyBgVars(); saveLook(); });
         el('div', 'am-set-note', ui.row(bBody)).textContent = 'The whole page takes its colors from the cover of the song';
-      } else {
+      } else if (look.bg !== 'default') {
         const row = ui.row(bBody);
         const line = el('div', 'am-set-field', row);
         if (look.bg === 'image') {
@@ -532,6 +538,7 @@
         renderPerPage();
         showOpen();
       }
+      if (look.bg !== 'default') ui.range(bBody, 'Panel opacity', 0, 100, 1, '%', () => look.bgPanel, v => { look.bgPanel = v; applyPanels(); saveLook(); });
     };
     renderBg();
     return () => { fSeg(); renderFont(false); bSeg(); renderBg(); };

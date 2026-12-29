@@ -537,7 +537,7 @@
       ranges.forEach(f => f());
       showSeg();
       // font / background back to default; the saved font file, image and gradient stay and can be picked again
-      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'album', bgDim: 25, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
+      Object.assign(look, { font: 'default', fontScope: 'all', bg: 'album', bgDim: 25, bgPanel: 45, bgBlur: 0, bgPlayer: 1, dimPages: {}, blurPages: {}, hideBanner: 0, artistHead: 'banner', noArtistShade: 0 });
       applyBanner();
       applyArtist();
       saveLook();
@@ -650,7 +650,7 @@
     .am-set { width: min(400px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
       padding: 18px; border-radius: 22px; color: #fff; scrollbar-width: none;
       font-family: var(--am-font, "Switzer", "SF Pro", system-ui, sans-serif);
-      background: rgb(30 30 32 / .78);
+      background: rgb(30 30 32 / .94);
       backdrop-filter: blur(40px) saturate(190%); -webkit-backdrop-filter: blur(40px) saturate(190%);
       border: 1px solid rgb(255 255 255 / .12);
       box-shadow: 0 24px 70px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .07);

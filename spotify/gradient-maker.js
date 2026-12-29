@@ -412,7 +412,7 @@
     html.am-bg-on #main-view, html.am-bg-on #Desktop_LeftSidebar_Id, html.am-bg-on ${SP_RIGHT_CELL} {
       --background-base: transparent; --background-highlight: rgb(255 255 255 / .08); --background-elevated-base: rgb(255 255 255 / .07); }
     html.am-bg-on :is(${SP_PANELS}) {
-      background: rgb(0 0 0 / .32) !important; border-radius: 14px !important; }
+      border-radius: 14px !important; }
     html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
     /* the dark fade at the ends of the shelves */
     html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
