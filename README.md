@@ -24,7 +24,7 @@
   <br><b>Zen mode</b>: You can (not) stay focused.
 </p>
 
-Runs only on `https://music.youtube.com/*`. Needs no permissions. Works in Chrome (and Edge/Brave) and Firefox 140+.
+Runs only on `https://music.youtube.com/*`, and on `https://open.spotify.com/*` as [r1fy](#spotify-r1fy). Needs no permissions. Works in Chrome (and Edge/Brave) and Firefox 140+.
 
 ## Features
 
@@ -42,6 +42,19 @@ Runs only on `https://music.youtube.com/*`. Needs no permissions. Works in Chrom
 It is best used together with [Better Lyrics](https://github.com/better-lyrics/better-lyrics) for YouTube Music.
 
 You find all the settings under **r1ytm** in the YouTube Music sidebar.
+
+## Spotify (r1fy)
+
+The same extension also puts the bar on the [Spotify web player](https://open.spotify.com/). It is a port with its own code, called r1fy, by [nishchay-joshi](https://github.com/nishchay-joshi).
+
+> **r1fy 0.1.0 is an early version.** It has been tested on a mock-up of the Spotify page, not yet on a signed-in account.
+
+- It has the bar in every position, a player page with vinyl and the art circle, the 3-dot menu with speed, share links, themes, fonts, backgrounds, the gradient maker, zen mode, AI songs, shortcuts, auto-hide, the up-next peek and the tour.
+- It doesn't have the equalizer, spatial sound, the visualiser or crossfade: they need the raw audio, and Spotify's is copy-protected (DRM), so a page script most likely can't get it. Zen mode has no lyrics, since those come from Better Lyrics.
+- The settings and zen mode are two round buttons next to Spotify's Home button. Each site keeps its own settings.
+- The AI artist list comes from [spotify-ai-blocker](https://github.com/CennoxX/spotify-ai-blocker).
+
+If a button does nothing, run `amDebug()` in the browser console: it shows which of Spotify's controls the bar found. `amOff()` removes the bar until you reload.
 
 ## Install
 
@@ -74,15 +87,17 @@ After you update the code, click **Reload** on the extension.
 
 Tampermonkey checks that link for updates, so new versions arrive on their own. You can also read the code first: [r1ytm.user.js](r1ytm.user.js).
 
+For Spotify, make a new script in Tampermonkey and paste in [r1fy.user.js](r1fy.user.js). Playback speed may not work there: only the extension is sure to start before Spotify's player.
+
 ## Editing the code
 
-The source is in `src/`, one file per part of the script. Do not edit `extension/content.js` or `r1ytm.user.js`: they are generated.
+The source is in `src/` (YouTube Music) and `spotify/` (Spotify), one file per part of the script. Do not edit `r1ytm.user.js`, `r1fy.user.js` or the scripts in `extension/`: they are generated.
 
-1. Edit the files in `src/`.
-2. Run `node build.mjs` (needs Node.js, no packages). It joins the `src/` files into `extension/content.js` and `r1ytm.user.js`.
+1. Edit the files in `src/` or `spotify/`.
+2. Run `node build.mjs` (needs Node.js, no packages). It joins the `src/` files into `extension/content.js` and `r1ytm.user.js`, and the `spotify/` files into `extension/spotify.js` and `r1fy.user.js`.
 3. Run `node build.mjs --check` to make sure nothing is out of date before a commit.
 
-The `src/` files are joined in the order listed in `build.mjs` and share one scope, so a new file must be added to its `SECTIONS` list.
+The files of each folder are joined in the order listed in `build.mjs` and share one scope, so a new file must be added to its list there (`SECTIONS` or `SPOTIFY_SECTIONS`).
 
 ## Sign and install your own build (Firefox)
 
