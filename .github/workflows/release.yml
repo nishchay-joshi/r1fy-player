@@ -1,6 +1,6 @@
 # Release a new version when the version in extension/manifest.json changes on main.
 #
-#  1. Check that the built files (extension/content.js, r1ytm.user.js) match src/ (`node build.mjs --check`).
+#  1. Check that the built files match src/ and spotify/ (`node build.mjs --check`).
 #  2. Submit the version to Firefox Add-ons (AMO, listed channel), with the release notes from src/changelog.js.
 #     AMO still reviews it; this step does not wait for the review.
 #  3. Create the GitHub release v<version> with the .xpi and the user script attached.
@@ -65,7 +65,7 @@ jobs:
         if: steps.v.outputs.skip != 'true'
         run: |
           cd extension
-          zip -qr -X "../r1ytm-${{ steps.v.outputs.version }}.xpi" manifest.json content.js icons
+          zip -qr -X "../r1ytm-${{ steps.v.outputs.version }}.xpi" manifest.json content.js spotify-capture.js spotify.js icons
 
       # A version that is already on AMO (uploaded by hand) is not an error: the GitHub release is still made.
       - name: Submit to Firefox Add-ons
@@ -96,6 +96,6 @@ jobs:
           --target "$GITHUB_SHA"
           --title "v${{ steps.v.outputs.version }}"
           --notes-file notes.md
-          "r1ytm-${{ steps.v.outputs.version }}.xpi" r1ytm.user.js
+          "r1ytm-${{ steps.v.outputs.version }}.xpi" r1ytm.user.js r1fy.user.js
         env:
           GH_TOKEN: ${{ github.token }}

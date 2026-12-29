@@ -16,6 +16,7 @@ web-ext-artifacts/
 # but is committed, so the README can link to it (and Tampermonkey can update from it)
 *.user.js
 !r1ytm.user.js
+!r1fy.user.js
 
 # extension/content.js is also generated from src/, but stays committed
 # so the extension/ folder loads as it is from a fresh clone. Don't add it here.
