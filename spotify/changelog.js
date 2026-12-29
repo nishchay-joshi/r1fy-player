@@ -6,6 +6,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.1', date: '2026-12-29', title: 'Fix: a block of color on the home page', items: [
+      'The top of the home page turned into a flat block of color after pointing at one of the tiles there',
+    ] },
     { v: '0.2.0', date: '2026-12-29', title: 'Lyrics', items: [
       'The lyrics page is new: large lines over the album\'s colors, the one being sung lit up and the others faded and blurred, with the cover beside them. Point at the lyrics to read them all, click a line to jump to it',
       'New settings page Lyrics: text size, blur, cover, or Spotify\'s own look',

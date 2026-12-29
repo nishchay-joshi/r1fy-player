@@ -414,6 +414,11 @@
     html.am-bg-on :is(${SP_PANELS}) {
       border-radius: 14px !important; }
     html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
+    /* what sweepBg (look.js) cleared. Marked, not styled in place: Spotify sets the color of some of these again (the top of
+       the home page follows the tile pointed at), and that would win over a style on the element */
+    html.am-bg-on [data-am-clear~="fill"] { background-color: transparent !important; }
+    html.am-bg-on [data-am-clear~="picture"] { background-image: none !important; }
+    html.am-bg-on [data-am-clear~="shadow"] { box-shadow: none !important; }
     /* the dark fade at the ends of the shelves */
     html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
     /* Background: Album. Until a song plays there is no cover, so a quiet glow stands in */

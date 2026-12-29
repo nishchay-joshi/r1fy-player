@@ -199,7 +199,7 @@
   const restoreCleared = () => {
     for (const ref of clearedRefs) {
       const n = ref.deref();
-      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('background-image'); n.style.removeProperty('box-shadow'); }
+      if (n) n.removeAttribute('data-am-clear');
     }
     cleared = new WeakSet();
     clearedRefs = [];
@@ -223,8 +223,7 @@
       if (cleared.has(n) || n.childElementCount) continue;
       const cs = getComputedStyle(n);
       if (cs.position !== 'absolute' || !cs.backgroundImage.includes('gradient') && cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
-      n.style.setProperty('background-image', 'none', 'important');
-      n.style.setProperty('background-color', 'transparent', 'important');
+      n.setAttribute('data-am-clear', 'fill picture');
       cleared.add(n); clearedRefs.push(new WeakRef(n));
     }
     const seen = new Set();
@@ -239,18 +238,16 @@
         const r = n.getBoundingClientRect();
         if (!(r.height >= innerHeight * 0.5 || (r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25))) continue;
         const cs = getComputedStyle(n);
-        let hit = false;
+        const hit = [];
         // dark fills, solid or see-through (Spotify tints its sections with translucent black)
         if (cs.backgroundImage === 'none' && darkOpaque(cs.backgroundColor)) {
-          n.style.setProperty('background-color', 'transparent', 'important');
-          hit = true;
+          hit.push('fill');
         }
         // section shadows darken the picture around and behind them
         if (cs.boxShadow !== 'none') {
-          n.style.setProperty('box-shadow', 'none', 'important');
-          hit = true;
+          hit.push('shadow');
         }
-        if (hit) { cleared.add(n); clearedRefs.push(new WeakRef(n)); }
+        if (hit.length) { n.setAttribute('data-am-clear', hit.join(' ')); cleared.add(n); clearedRefs.push(new WeakRef(n)); }
       }
     }
   };

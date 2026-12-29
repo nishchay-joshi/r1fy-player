@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1fy
 // @namespace    r1fy
-// @version      0.2.0
+// @version      0.2.1
 // @description  The r1ytm bar for the Spotify web player. A port of r1ytm by R1ftzy (MIT).
 // @match        https://open.spotify.com/*
 // @grant        none
@@ -19,8 +19,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.2.0';
-  const VERSION_NAME = '0.2.0';
+  const VERSION = '0.2.1';
+  const VERSION_NAME = '0.2.1';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -3017,7 +3017,7 @@
   const restoreCleared = () => {
     for (const ref of clearedRefs) {
       const n = ref.deref();
-      if (n) { n.style.removeProperty('background-color'); n.style.removeProperty('background-image'); n.style.removeProperty('box-shadow'); }
+      if (n) n.removeAttribute('data-am-clear');
     }
     cleared = new WeakSet();
     clearedRefs = [];
@@ -3041,8 +3041,7 @@
       if (cleared.has(n) || n.childElementCount) continue;
       const cs = getComputedStyle(n);
       if (cs.position !== 'absolute' || !cs.backgroundImage.includes('gradient') && cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
-      n.style.setProperty('background-image', 'none', 'important');
-      n.style.setProperty('background-color', 'transparent', 'important');
+      n.setAttribute('data-am-clear', 'fill picture');
       cleared.add(n); clearedRefs.push(new WeakRef(n));
     }
     const seen = new Set();
@@ -3057,18 +3056,16 @@
         const r = n.getBoundingClientRect();
         if (!(r.height >= innerHeight * 0.5 || (r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25))) continue;
         const cs = getComputedStyle(n);
-        let hit = false;
+        const hit = [];
         // dark fills, solid or see-through (Spotify tints its sections with translucent black)
         if (cs.backgroundImage === 'none' && darkOpaque(cs.backgroundColor)) {
-          n.style.setProperty('background-color', 'transparent', 'important');
-          hit = true;
+          hit.push('fill');
         }
         // section shadows darken the picture around and behind them
         if (cs.boxShadow !== 'none') {
-          n.style.setProperty('box-shadow', 'none', 'important');
-          hit = true;
+          hit.push('shadow');
         }
-        if (hit) { cleared.add(n); clearedRefs.push(new WeakRef(n)); }
+        if (hit.length) { n.setAttribute('data-am-clear', hit.join(' ')); cleared.add(n); clearedRefs.push(new WeakRef(n)); }
       }
     }
   };
@@ -3778,6 +3775,11 @@
     html.am-bg-on :is(${SP_PANELS}) {
       border-radius: 14px !important; }
     html.am-bg-on [data-testid="search-input"], html.am-bg-on [data-testid="home-button"] { background-color: rgb(255 255 255 / .1) !important; }
+    /* what sweepBg (look.js) cleared. Marked, not styled in place: Spotify sets the color of some of these again (the top of
+       the home page follows the tile pointed at), and that would win over a style on the element */
+    html.am-bg-on [data-am-clear~="fill"] { background-color: transparent !important; }
+    html.am-bg-on [data-am-clear~="picture"] { background-image: none !important; }
+    html.am-bg-on [data-am-clear~="shadow"] { box-shadow: none !important; }
     /* the dark fade at the ends of the shelves */
     html.am-bg-on [data-testid="component-shelf"] > ::before, html.am-bg-on [data-testid="component-shelf"] > ::after { background: none !important; }
     /* Background: Album. Until a song plays there is no cover, so a quiet glow stands in */
@@ -6126,6 +6128,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.2.1', date: '2026-12-29', title: 'Fix: a block of color on the home page', items: [
+      'The top of the home page turned into a flat block of color after pointing at one of the tiles there',
+    ] },
     { v: '0.2.0', date: '2026-12-29', title: 'Lyrics', items: [
       'The lyrics page is new: large lines over the album\'s colors, the one being sung lit up and the others faded and blurred, with the cover beside them. Point at the lyrics to read them all, click a line to jump to it',
       'New settings page Lyrics: text size, blur, cover, or Spotify\'s own look',
