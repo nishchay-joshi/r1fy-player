@@ -217,3 +217,4 @@
     for (const c of [...html.classList]) if (c.startsWith('am-')) html.classList.remove(c);
     console.log('[r1fy] off');
   };
+  resumeZen();

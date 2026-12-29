@@ -657,5 +657,9 @@
   };
   window.amZen = openZen;
 
-  // a session that was running when the page was reloaded comes straight back
-  { const z = readZen(); if (z && (z.until === 0 || z.until > Date.now())) startZen(z.until, z.start || Date.now()); }
+  // a session that was running when the page was reloaded comes straight back. Called at the very end (sync-loop.js):
+  // zen looks at the tour, the menus and the bar, and none of those are there yet at this point
+  const resumeZen = () => {
+    const z = readZen();
+    if (z && (z.until === 0 || z.until > Date.now())) startZen(z.until, z.start || Date.now());
+  };

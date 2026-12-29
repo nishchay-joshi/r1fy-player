@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         r1fy
 // @namespace    r1fy
-// @version      0.1.1
+// @version      0.1.2
 // @description  The r1ytm bar for the Spotify web player. A port of r1ytm by R1ftzy (MIT).
 // @match        https://open.spotify.com/*
 // @grant        none
@@ -19,8 +19,8 @@
 // Injected on https://open.spotify.com/* only.
 (() => {
   'use strict';
-  const VERSION = '0.1.1';
-  const VERSION_NAME = '0.1.1';
+  const VERSION = '0.1.2';
+  const VERSION_NAME = '0.1.2';
 
   /* ---------- settings ---------- */
   const PLAYER_PAGE_BAR_SPACE = '88px';          // space the player page keeps free for the bar until it's measured (follows the bar size)
@@ -4673,8 +4673,12 @@
   };
   window.amZen = openZen;
 
-  // a session that was running when the page was reloaded comes straight back
-  { const z = readZen(); if (z && (z.until === 0 || z.until > Date.now())) startZen(z.until, z.start || Date.now()); }
+  // a session that was running when the page was reloaded comes straight back. Called at the very end (sync-loop.js):
+  // zen looks at the tour, the menus and the bar, and none of those are there yet at this point
+  const resumeZen = () => {
+    const z = readZen();
+    if (z && (z.until === 0 || z.until > Date.now())) startZen(z.until, z.start || Date.now());
+  };
   /* ---------- vinyl: the player page art as a big spinning record, centered on the left edge ---------- */
   // A layer inside the player page's main panel (so it opens / closes with the page). Its center sits on the screen's
   // left edge and it is cut only by the screen edges, so the right half of the record shows. Only the art turns (one
@@ -5981,6 +5985,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.1.2', date: '2026-12-29', title: 'Fix: a black page after a refresh in zen mode', items: [
+      'A zen session that was still running came back as an empty black page after a refresh',
+    ] },
     { v: '0.1.1', date: '2026-12-29', title: 'The whole page, not just the bar', items: [
       'New background: Album, on by default. The page takes its colors from the cover of the song, and the library, the page and the right panel turn to glass. Background > Spotify brings the plain look back',
       'Fixed: backgrounds and themes did almost nothing on the current Spotify page, and the page did not keep clear of the bar',
@@ -7456,4 +7463,5 @@
     for (const c of [...html.classList]) if (c.startsWith('am-')) html.classList.remove(c);
     console.log('[r1fy] off');
   };
+  resumeZen();
 })();

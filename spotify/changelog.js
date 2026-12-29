@@ -6,6 +6,9 @@
   // An entry newer than VERSION is the next update, still being made: it shows only in the
   // whole list (marked "Next update"), never as a popup.
   const CHANGELOG = [
+    { v: '0.1.2', date: '2026-12-29', title: 'Fix: a black page after a refresh in zen mode', items: [
+      'A zen session that was still running came back as an empty black page after a refresh',
+    ] },
     { v: '0.1.1', date: '2026-12-29', title: 'The whole page, not just the bar', items: [
       'New background: Album, on by default. The page takes its colors from the cover of the song, and the library, the page and the right panel turn to glass. Background > Spotify brings the plain look back',
       'Fixed: backgrounds and themes did almost nothing on the current Spotify page, and the page did not keep clear of the bar',
